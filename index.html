@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Apontador">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Apontador Web · SGO RDC &amp; PDE</title>
+<style>
+  :root {
+    --navy: #0f172a; --blue: #1d4ed8; --blue-light: #eff6ff; --bg: #f1f5f9; --card: #ffffff;
+    --border: #e2e8f0; --text: #0f172a; --muted: #64748b; --green: #16a34a; --red: #dc2626;
+    --amber: #d97706; --purple: #7c3aed;
+  }
+  * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); }
+  body { padding-bottom: calc(78px + env(safe-area-inset-bottom)); }
+  .hidden { display: none !important; }
+  .topbar { background: linear-gradient(135deg, #0f172a 0%, #1e3a8a 100%); color: #fff; padding: 10px 14px;
+    padding-top: calc(10px + env(safe-area-inset-top)); position: sticky; top: 0; z-index: 50;
+    box-shadow: 0 2px 10px rgba(15,23,42,.22); display: flex; align-items: center; gap: 10px; }
+  .topbar img { height: 38px; border-radius: 8px; }
+  .topbar .tt { flex: 1; min-width: 0; }
+  .topbar-title { font-size: 15px; font-weight: 800; line-height: 1.15; }
+  .topbar-sub { font-size: 11px; color: #93c5fd; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .icon-btn { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 10px;
+    width: 38px; height: 38px; font-size: 17px; cursor: pointer; flex: none; }
+  .pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .pill-online { background: rgba(22,163,74,.22); color: #86efac; border: 1px solid rgba(134,239,172,.4); }
+  .pill-offline { background: rgba(217,119,6,.25); color: #fde68a; border: 1px solid rgba(253,230,138,.45); }
+  .container { max-width: 680px; margin: 0 auto; padding: 12px; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px;
+    box-shadow: 0 1px 4px rgba(15,23,42,.05); }
+  .card-title { font-size: 14px; font-weight: 800; color: var(--navy); margin: 0 0 10px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .muted { color: var(--muted); font-size: 12px; }
+  label { display: block; font-size: 12px; font-weight: 700; color: #334155; margin: 10px 0 4px; }
+  input[type=text], input[type=password], input[type=tel], input[type=search], select, textarea {
+    width: 100%; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; font-size: 16px; background: #fff; color: var(--text); }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--blue); box-shadow: 0 0 0 3px rgba(29,78,216,.12); }
+  textarea { min-height: 130px; resize: vertical; font-size: 13px; font-family: Consolas, monospace; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: none; border-radius: 11px;
+    padding: 12px 16px; font-size: 14px; font-weight: 700; cursor: pointer; width: 100%; transition: transform .08s; }
+  .btn:active { transform: scale(.98); }
+  .btn:disabled { opacity: .5; cursor: default; }
+  .btn-primary { background: var(--blue); color: #fff; }
+  .btn-success { background: var(--green); color: #fff; }
+  .btn-danger { background: #fee2e2; color: #b91c1c; border: 1.5px solid #fecaca; }
+  .btn-outline { background: #f8fafc; color: #1e293b; border: 1.5px solid #cbd5e1; }
+  .btn-sm { padding: 7px 11px; font-size: 12px; width: auto; border-radius: 8px; }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .row > * { flex: 1; }
+  .seg { display: flex; background: #e2e8f0; border-radius: 11px; padding: 3px; gap: 3px; margin-bottom: 12px; }
+  .seg button { flex: 1; border: none; background: transparent; padding: 9px 6px; border-radius: 9px; font-size: 13px; font-weight: 700; color: #475569; cursor: pointer; }
+  .seg button.on { background: #fff; color: var(--navy); box-shadow: 0 1px 3px rgba(15,23,42,.15); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1.5px solid #cbd5e1; background: #fff; border-radius: 999px; padding: 7px 12px; font-size: 13px; font-weight: 700; cursor: pointer; color: #334155; }
+  .chip.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .picker-btn { width: 100%; text-align: left; padding: 11px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; background: #fff;
+    font-size: 15px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--text); }
+  .picker-btn .ph { color: #94a3b8; }
+  .person { border: 1px solid var(--border); border-radius: 11px; padding: 10px; margin-bottom: 8px; background: #fff; display: flex; gap: 10px; align-items: flex-start; }
+  .person.sel { border-color: var(--blue); background: var(--blue-light); }
+  .person .nm { font-size: 13.5px; font-weight: 750; color: var(--navy); }
+  .person .sub { font-size: 11.5px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+  .person input[type=checkbox] { width: 20px; height: 20px; margin-top: 2px; flex: none; accent-color: var(--blue); }
+  .person .grow { flex: 1; min-width: 0; }
+  .badge { display: inline-block; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 999px; margin-right: 4px; white-space: nowrap; }
+  .b-t1 { background: #fef9c3; color: #854d0e; } .b-t2 { background: #ffedd5; color: #9a3412; } .b-t3 { background: #e0e7ff; color: #3730a3; }
+  .b-none { background: #fee2e2; color: #b91c1c; } .b-cc { background: #f1f5f9; color: #334155; } .b-enc { background: #dcfce7; color: #166534; }
+  .kpis { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+  .kpi { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 8px 6px; text-align: center; }
+  .kpi b { display: block; font-size: 20px; } .kpi span { font-size: 10px; font-weight: 700; color: var(--muted); text-transform: uppercase; }
+  .k-green b { color: var(--green); } .k-amber b { color: var(--amber); } .k-red b { color: var(--red); }
+  .nav { position: fixed; bottom: 0; left: 0; right: 0; background: #fff; border-top: 1px solid var(--border); display: flex; z-index: 60;
+    padding-bottom: env(safe-area-inset-bottom); box-shadow: 0 -2px 10px rgba(15,23,42,.06); }
+  .nav button { flex: 1; border: none; background: none; padding: 8px 2px 9px; font-size: 10.5px; font-weight: 700; color: #64748b; cursor: pointer; }
+  .nav button .ic { display: block; font-size: 20px; margin-bottom: 2px; }
+  .nav button.on { color: var(--blue); }
+  .overlay { position: fixed; inset: 0; background: rgba(15,23,42,.55); z-index: 100; display: flex; align-items: flex-end; justify-content: center; }
+  .sheet { background: #fff; width: 100%; max-width: 680px; max-height: 88vh; border-radius: 18px 18px 0 0; display: flex; flex-direction: column;
+    padding-bottom: env(safe-area-inset-bottom); }
+  .sheet-hd { padding: 14px 14px 8px; border-bottom: 1px solid var(--border); }
+  .sheet-hd h3 { margin: 0 0 8px; font-size: 15px; }
+  .sheet-bd { overflow-y: auto; padding: 8px 14px; flex: 1; }
+  .sheet-ft { padding: 10px 14px 14px; border-top: 1px solid var(--border); display: flex; gap: 8px; }
+  .opt { padding: 12px 10px; border-bottom: 1px solid #f1f5f9; cursor: pointer; font-size: 14px; }
+  .opt:active { background: var(--blue-light); }
+  .opt small { display: block; color: var(--muted); font-size: 11.5px; margin-top: 2px; }
+  .toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(90px + env(safe-area-inset-bottom)); background: #0f172a; color: #fff;
+    padding: 11px 16px; border-radius: 12px; font-size: 13.5px; font-weight: 600; z-index: 200; max-width: 92%; box-shadow: 0 6px 20px rgba(0,0,0,.25); }
+  .toast.err { background: #b91c1c; } .toast.ok { background: #15803d; }
+  .banner { background: #fef3c7; border: 1px solid #fcd34d; color: #92400e; border-radius: 12px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; display: flex; gap: 10px; align-items: center; }
+  .banner.blue { background: #dbeafe; border-color: #93c5fd; color: #1e3a8a; }
+  .banner .btn { width: auto; }
+  .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 20px; background: linear-gradient(160deg, #0f172a, #1e3a8a); }
+  .login { background: #fff; border-radius: 18px; padding: 22px; width: 100%; max-width: 380px; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+  .login h1 { font-size: 19px; margin: 12px 0 2px; color: var(--navy); }
+  .err { color: var(--red); font-size: 13px; font-weight: 600; margin-top: 8px; min-height: 18px; }
+  .empty { text-align: center; color: var(--muted); padding: 22px 8px; font-size: 13px; }
+  .hist { border-left: 3px solid var(--blue); padding: 8px 10px; background: #fff; border-radius: 0 10px 10px 0; margin-bottom: 8px; border-top: 1px solid var(--border); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .hist .t { font-size: 11px; color: var(--muted); }
+  .hist .n { font-size: 13.5px; font-weight: 750; }
+  .hist .d { font-size: 12px; margin-top: 3px; color: #334155; }
+  .spinner { width: 18px; height: 18px; border: 3px solid rgba(255,255,255,.35); border-top-color: #fff; border-radius: 50%; animation: gira .8s linear infinite; display: inline-block; }
+  .spinner.dark { border-color: #cbd5e1; border-top-color: var(--blue); }
+  @keyframes gira { to { transform: rotate(360deg); } }
+  .loading { text-align: center; padding: 40px 10px; color: var(--muted); }
+  .diff { font-size: 12px; color: #92400e; margin-top: 3px; }
+  .star { background: none; border: none; font-size: 20px; cursor: pointer; padding: 0 4px; }
+  .sep { height: 1px; background: var(--border); margin: 12px 0; }
+  .link { color: var(--blue); font-weight: 700; cursor: pointer; text-decoration: underline; background: none; border: none; font-size: 12.5px; padding: 0; }
+</style>
+</head>
+<body>
+
+<!-- ============================ LOGIN ============================ -->
+<div id="telaLogin" class="login-wrap hidden">
+  <div class="login">
+    <img src="logo_app.png" alt="SGO RDC &amp; PDE" style="width:100%;max-width:230px;display:block;margin:0 auto;border-radius:12px">
+    <h1>Apontador Web</h1>
+    <div class="muted">SGO RDC &amp; PDE · acesso dos apontadores</div>
+    <label for="lgMat">Matrícula</label>
+    <input id="lgMat" type="tel" inputmode="numeric" autocomplete="username" placeholder="Ex.: 12501473">
+    <label for="lgSenha">Senha</label>
+    <input id="lgSenha" type="password" autocomplete="current-password" placeholder="Senha que o Planejamento passou">
+    <div id="lgErro" class="err"></div>
+    <button id="lgBtn" class="btn btn-primary" style="margin-top:6px">Entrar</button>
+    <p class="muted" style="margin:14px 0 0">Não tem senha? Peça ao Planejamento para liberar o seu acesso.</p>
+    <p class="muted" style="margin:6px 0 0">Versão <span class="vers"></span></p>
+  </div>
+</div>
+
+<!-- ============================ APP ============================ -->
+<div id="telaApp" class="hidden">
+  <div class="topbar">
+    <img src="logo_app.png" alt="SGO">
+    <div class="tt">
+      <div class="topbar-title">Apontador Web</div>
+      <div class="topbar-sub" id="subTopo">Carregando…</div>
+    </div>
+    <span id="pillRede" class="pill pill-online">Online</span>
+    <button class="icon-btn" id="btnAtualizar" title="Atualizar dados">⟳</button>
+    <button class="icon-btn" id="btnMenu" title="Menu">☰</button>
+  </div>
+
+  <div class="container">
+    <div id="bannerVersao" class="banner blue hidden">
+      <div style="flex:1"><b>Nova versão disponível</b><br><span id="bannerVersaoTxt"></span></div>
+      <button class="btn btn-primary btn-sm" id="btnAtualizarApp">Atualizar</button>
+    </div>
+    <div id="bannerOffline" class="banner hidden">Sem internet. Você pode consultar, mas para gravar no PDE precisa estar online.</div>
+    <div id="carregando" class="loading"><span class="spinner dark"></span><div style="margin-top:10px">Carregando o PDE…</div></div>
+
+    <!-- ===== REMANEJAR ===== -->
+    <section id="aba-remanejar" class="aba hidden">
+      <div class="seg" id="segRem">
+        <button data-v="equipe" class="on">👷 Para uma equipe</button>
+        <button data-v="pessoa">👤 Uma pessoa</button>
+      </div>
+
+      <div id="remEquipe">
+        <div class="card">
+          <div class="card-title">1. Para qual encarregado?</div>
+          <button class="picker-btn" id="remEncBtn"><span class="ph">Escolher encarregado…</span><span>▾</span></button>
+          <div class="grid2">
+            <div><label>C.C</label><select id="remCc"></select></div>
+            <div><label>Turno</label><select id="remTurno"></select></div>
+          </div>
+          <div id="remEquipeAtual" class="muted" style="margin-top:8px"></div>
+        </div>
+        <div class="card">
+          <div class="card-title">2. Quem vai para essa equipe?</div>
+          <button class="picker-btn" id="remAddBtn"><span class="ph">Buscar por nome ou matrícula…</span><span>＋</span></button>
+          <label>Ou cole várias matrículas</label>
+          <input type="text" id="remLote" placeholder="Ex.: 12500123 12500456, 12500789">
+          <div id="remLoteMsg" class="muted" style="margin-top:6px"></div>
+          <div id="remSelecionados" style="margin-top:10px"></div>
+          <label>Observação (opcional)</label>
+          <input type="text" id="remObs" placeholder="Ex.: reforço na frente da caldeira">
+          <button class="btn btn-primary" id="remSalvar" style="margin-top:12px" disabled>Mover</button>
+        </div>
+        <div class="card hidden" id="remTimeCard">
+          <div class="card-title"><span id="remTimeTit">Equipe atual</span></div>
+          <div id="remTime"></div>
+        </div>
+      </div>
+
+      <div id="remPessoa" class="hidden">
+        <div class="card">
+          <div class="card-title">Colaborador</div>
+          <button class="picker-btn" id="pesBtn"><span class="ph">Buscar por nome ou matrícula…</span><span>🔎</span></button>
+          <div id="pesInfo"></div>
+        </div>
+        <div class="card hidden" id="pesForm">
+          <label>Novo encarregado</label>
+          <button class="picker-btn" id="pesEncBtn"><span class="ph">Escolher…</span><span>▾</span></button>
+          <div class="grid2">
+            <div><label>C.C</label><select id="pesCc"></select></div>
+            <div><label>Turno</label><select id="pesTurno"></select></div>
+          </div>
+          <label>Observação (opcional)</label>
+          <input type="text" id="pesObs" placeholder="Ex.: remanejamento de frente">
+          <div class="row" style="margin-top:12px">
+            <button class="btn btn-primary" id="pesSalvar">Salvar alteração</button>
+            <button class="btn btn-danger" id="pesSemEnc">Deixar sem encarregado</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== TURNO ===== -->
+    <section id="aba-turno" class="aba hidden">
+      <div class="seg" id="segTurno">
+        <button data-v="equipe" class="on">👷 Equipe inteira</button>
+        <button data-v="avulso">🔢 Por matrícula</button>
+      </div>
+      <div class="card">
+        <div id="turEquipeBox">
+          <label style="margin-top:0">Encarregado</label>
+          <button class="picker-btn" id="turEncBtn"><span class="ph">Escolher encarregado…</span><span>▾</span></button>
+        </div>
+        <div id="turAvulsoBox" class="hidden">
+          <label style="margin-top:0">Matrículas</label>
+          <input type="text" id="turLote" placeholder="Cole as matrículas separadas por espaço ou vírgula">
+          <button class="picker-btn" id="turAddBtn" style="margin-top:8px"><span class="ph">Ou buscar por nome…</span><span>＋</span></button>
+        </div>
+        <div id="turLista" style="margin-top:10px"></div>
+        <label>Novo turno</label>
+        <div class="chips" id="turChips"></div>
+        <button class="btn btn-primary" id="turSalvar" style="margin-top:12px" disabled>Mudar turno</button>
+      </div>
+    </section>
+
+    <!-- ===== EQUIPES ===== -->
+    <section id="aba-equipes" class="aba hidden">
+      <div class="card">
+        <div class="seg" id="segRota" style="margin-bottom:8px"></div>
+        <button class="picker-btn" id="eqEncBtn"><span class="ph">Escolher encarregado…</span><span>▾</span></button>
+        <div id="eqResumo" class="muted" style="margin-top:8px"></div>
+      </div>
+      <div id="eqLista"></div>
+    </section>
+
+    <!-- ===== AUDITORIA ===== -->
+    <section id="aba-auditoria" class="aba hidden">
+      <div class="card">
+        <div class="card-title">Conferir o efetivo com o PDE</div>
+        <div class="muted">Cole a lista do efetivo (do Excel ou do WhatsApp): primeiro a linha do encarregado e embaixo a equipe dele. Pode colar várias equipes de uma vez.</div>
+        <label>Turno do efetivo</label>
+        <div class="chips" id="audTurnoChips"></div>
+        <label>C.C da equipe</label>
+        <select id="audCc"></select>
+        <label>Lista do efetivo</label>
+        <textarea id="audTexto" placeholder="12501684  FABIO GOMES DE SA  ENCARREGADO DE SOLDA&#10;12501384  EDTONE JOSE DE FARIA  SOLDADOR&#10;…"></textarea>
+        <div class="row" style="margin-top:8px">
+          <label class="btn btn-outline" style="margin:0">📂 Abrir planilha<input type="file" id="audArquivo" accept=".xlsx,.xls,.csv" class="hidden"></label>
+          <button class="btn btn-outline" id="audLimpar">Limpar</button>
+        </div>
+        <button class="btn btn-primary" id="audConferir" style="margin-top:10px">Conferir</button>
+      </div>
+      <div id="audResultado"></div>
+    </section>
+
+    <!-- ===== HISTÓRICO ===== -->
+    <section id="aba-historico" class="aba hidden">
+      <div class="card">
+        <div class="row">
+          <select id="histFiltro"></select>
+          <button class="btn btn-outline btn-sm" id="histAtualizar" style="flex:none">⟳ Atualizar</button>
+        </div>
+        <input type="search" id="histBusca" placeholder="Buscar nome ou matrícula…" style="margin-top:8px">
+        <div id="histResumo" class="muted" style="margin-top:8px"></div>
+      </div>
+      <div id="histLista"></div>
+    </section>
+  </div>
+
+  <nav class="nav" id="nav">
+    <button data-aba="remanejar" class="on"><span class="ic">🔄</span>Remanejar</button>
+    <button data-aba="turno"><span class="ic">🕒</span>Turno</button>
+    <button data-aba="equipes"><span class="ic">📋</span>Equipes</button>
+    <button data-aba="auditoria"><span class="ic">✅</span>Auditoria</button>
+    <button data-aba="historico"><span class="ic">📜</span>Histórico</button>
+  </nav>
+</div>
+
+<div id="modais"></div>
+
+<script>
+// ============================================================================
+// CONFIGURAÇÃO
+// ============================================================================
+var APP_VERSAO = "1.0.0";
+var API_URL = "https://script.google.com/macros/s/AKfycbywxy_UtDooDs6ZMJJCxVwfeGvlXyL3sVwQTRnXzdXlJtjNbTsy0sr2O2nzBAOf2-MeQQ/exec";
+var NOME_OBRA = "ENESA · Contrato 125 Arauco";
+var MODO_TESTE = true;
+
+// ============================================================================
+// ESTADO
+// ============================================================================
+var S = {
+  token: "", nome: "", mat: "",
+  pessoas: [], porMat: {}, encs: [], encPorMat: {}, ccs: [], ccDesc: {}, turnos: ["1º TURNO", "2º TURNO", "3º TURNO"],
+  geradoEm: "", carregado: false, aba: "remanejar",
+  rem: { modo: "equipe", enc: "", sel: [] },
+  pes: { mat: "", enc: undefined },
+  tur: { modo: "equipe", enc: "", marc: {}, avulsos: [], novo: "" },
+  eq: { enc: "", rota: "todos" },
+  aud: { turno: "auto", res: null },
+  hist: { itens: [], carregado: false }
+};
+var LS = {
+  get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set: function (k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} },
+  del: function (k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+
+// ============================================================================
+// UTILITÁRIOS
+// ============================================================================
+function $(id) { return document.getElementById(id); }
+function esc(s) { return String(s === null || s === undefined ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function norm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toUpperCase(); }
+function limparMat(v) { var s = String(v || "").trim(); if (s.slice(-2) === ".0") s = s.slice(0, -2); return s.replace(/\D/g, ""); }
+function turnoPad(t) {
+  var s = norm(t);
+  if (!s || s === "-") return "";
+  if (/(^|\D)1/.test(s)) return "1º TURNO";
+  if (/(^|\D)2/.test(s)) return "2º TURNO";
+  if (/(^|\D)3/.test(s)) return "3º TURNO";
+  return String(t).toUpperCase();
+}
+function badgeTurno(t) {
+  var p = turnoPad(t);
+  if (!p) return '<span class="badge b-none">SEM TURNO</span>';
+  var c = p[0] === "2" ? "b-t2" : (p[0] === "3" ? "b-t3" : "b-t1");
+  return '<span class="badge ' + c + '">' + esc(p) + "</span>";
+}
+function badgeCc(cc) { return cc ? '<span class="badge b-cc">' + esc(cc) + "</span>" : '<span class="badge b-none">SEM C.C</span>'; }
+function ccTxt(cc) { return cc ? cc + (S.ccDesc[cc] ? " — " + S.ccDesc[cc] : "") : "sem C.C"; }
+function primeiroNome(n) { return String(n || "").split(" ")[0]; }
+function moda(arr) { var c = {}, best = "", n = 0; arr.forEach(function (x) { if (!x) return; c[x] = (c[x] || 0) + 1; if (c[x] > n) { n = c[x]; best = x; } }); return best; }
+function toast(msg, tipo, ms) {
+  var t = document.createElement("div");
+  t.className = "toast " + (tipo || ""); t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(function () { t.remove(); }, ms || 3500);
+}
+
+// ============================================================================
+// API
+// ============================================================================
+function api(payload, timeoutMs) {
+  return new Promise(function (resolve, reject) {
+    if (!navigator.onLine) return reject(new Error("Sem internet."));
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var tm = setTimeout(function () { if (ctrl) ctrl.abort(); }, timeoutMs || 45000);
+    fetch(API_URL, { method: "POST", body: JSON.stringify(payload), redirect: "follow", signal: ctrl ? ctrl.signal : undefined })
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        clearTimeout(tm);
+        if (j && j.sessao === false) { sair(true); return reject(new Error(j.erro || "Sessão expirada.")); }
+        resolve(j);
+      })
+      .catch(function (e) { clearTimeout(tm); reject(new Error(e && e.name === "AbortError" ? "A internet está lenta. Tente de novo." : "Não consegui falar com o servidor.")); });
+  });
+}
+
+// ============================================================================
+// LOGIN / SESSÃO
+// ============================================================================
+function mostrarLogin() {
+  $("telaApp").classList.add("hidden");
+  $("telaLogin").classList.remove("hidden");
+  var ult = LS.get("ap_ult_mat", "");
+  if (ult) $("lgMat").value = ult;
+}
+function entrar() {
+  var mat = limparMat($("lgMat").value), senha = $("lgSenha").value;
+  $("lgErro").textContent = "";
+  if (!mat || !senha) { $("lgErro").textContent = "Digite a matrícula e a senha."; return; }
+  var b = $("lgBtn"); b.disabled = true; b.innerHTML = '<span class="spinner"></span> Entrando…';
+  api({ ap: "login", mat: mat, senha: senha }).then(function (r) {
+    b.disabled = false; b.textContent = "Entrar";
+    if (!r.ok) { $("lgErro").textContent = r.erro || "Não foi possível entrar."; return; }
+    S.token = r.token; S.nome = r.nome; S.mat = r.matricula;
+    LS.set("ap_sessao", { token: r.token, nome: r.nome, mat: r.matricula });
+    LS.set("ap_ult_mat", r.matricula);
+    $("lgSenha").value = "";
+    iniciarApp();
+  }).catch(function (e) { b.disabled = false; b.textContent = "Entrar"; $("lgErro").textContent = e.message; });
+}
+function sair(expirou) {
+  LS.del("ap_sessao"); LS.del("ap_base");
+  S.token = ""; S.carregado = false;
+  mostrarLogin();
+  if (expirou) $("lgErro").textContent = "Sua sessão expirou. Entre de novo.";
+}
+
+// ============================================================================
+// BASE (PDE)
+// ============================================================================
+function aplicarBase(b) {
+  S.geradoEm = b.gerado_em || "";
+  S.ccs = (b.ccs || []).map(function (c) { return c[0]; });
+  S.ccDesc = {}; (b.ccs || []).forEach(function (c) { S.ccDesc[c[0]] = c[1]; });
+  if (b.turnos && b.turnos.length) S.turnos = b.turnos;
+  S.pessoas = (b.pessoas || []).map(function (r) {
+    return { mat: r[0], nome: r[1], funcao: r[2], disc: r[3], turno: turnoPad(r[4]), cc: r[5], matEnc: r[6], enc: r[7] };
+  });
+  montarIndices();
+  S.carregado = true;
+}
+function montarIndices() {
+  S.porMat = {};
+  S.pessoas.forEach(function (p) { S.porMat[p.mat] = p; });
+  var gestao = /SUPERVIS|COORDENAD|GERENT|DIRETOR|ENGENHEIR/;
+  var ehEnc = {};
+  S.pessoas.forEach(function (p) {
+    if (p.matEnc && S.porMat[p.matEnc]) ehEnc[p.matEnc] = true;
+    if (/ENCARREGAD|LIDER/.test(norm(p.funcao)) && !gestao.test(norm(p.funcao))) ehEnc[p.mat] = true;
+  });
+  S.encs = Object.keys(ehEnc).map(function (m) { return S.porMat[m]; }).filter(Boolean)
+    .sort(function (a, b) { return a.nome.localeCompare(b.nome); });
+  S.encPorMat = {}; S.encs.forEach(function (e) { S.encPorMat[e.mat] = e; });
+}
+function equipeDe(matEnc) {
+  return S.pessoas.filter(function (p) { return p.matEnc === matEnc && p.mat !== matEnc; })
+    .sort(function (a, b) { return a.nome.localeCompare(b.nome); });
+}
+function carregarBase(silencioso) {
+  if (!silencioso) $("carregando").classList.remove("hidden");
+  $("btnAtualizar").innerHTML = '<span class="spinner"></span>';
+  return api({ ap: "base", token: S.token }, 60000).then(function (b) {
+    $("btnAtualizar").textContent = "⟳";
+    if (!b.ok) throw new Error(b.erro || "Erro ao carregar o PDE.");
+    aplicarBase(b);
+    LS.set("ap_base", b);
+    $("carregando").classList.add("hidden");
+    atualizarTopo();
+    renderAba();
+  }).catch(function (e) {
+    $("btnAtualizar").textContent = "⟳";
+    $("carregando").classList.add("hidden");
+    if (!S.carregado) { $("carregando").classList.remove("hidden"); $("carregando").innerHTML = '<div>⚠️ ' + esc(e.message) + '</div><button class="btn btn-primary" style="margin-top:12px;width:auto" onclick="carregarBase()">Tentar de novo</button>'; }
+    else if (!silencioso) toast(e.message, "err");
+  });
+}
+function atualizarTopo() {
+  $("subTopo").textContent = primeiroNome(S.nome) + " · " + S.pessoas.length + " ativos · PDE " + (S.geradoEm ? S.geradoEm.slice(11, 16) : "");
+}
+
+// ============================================================================
+// PICKER (lista com busca em tela cheia)
+// ============================================================================
+function abrirPicker(opts) {
+  // opts: titulo, itens [{v, t, s}], multi, onPick(v) / onDone([v]), extraTopo
+  var marcados = {};
+  var box = document.createElement("div");
+  box.className = "overlay";
+  box.innerHTML = '<div class="sheet"><div class="sheet-hd"><h3>' + esc(opts.titulo) + '</h3>' +
+    '<input type="search" placeholder="Buscar por nome ou matrícula…" class="pk-busca"></div>' +
+    '<div class="sheet-bd pk-lista"></div>' +
+    '<div class="sheet-ft"><button class="btn btn-outline pk-fechar">Fechar</button>' + (opts.multi ? '<button class="btn btn-primary pk-ok">Adicionar</button>' : "") + "</div></div>";
+  $("modais").appendChild(box);
+  var lista = box.querySelector(".pk-lista"), busca = box.querySelector(".pk-busca");
+  function desenhar() {
+    var q = norm(busca.value), n = 0, html = "";
+    for (var i = 0; i < opts.itens.length && n < 120; i++) {
+      var it = opts.itens[i];
+      if (q && norm(it.t + " " + (it.s || "") + " " + it.v).indexOf(q) < 0) continue;
+      n++;
+      html += '<div class="opt" data-v="' + esc(it.v) + '">' + (opts.multi ? (marcados[it.v] ? "☑️ " : "⬜ ") : "") + esc(it.t) + (it.s ? "<small>" + esc(it.s) + "</small>" : "") + "</div>";
+    }
+    lista.innerHTML = html || '<div class="empty">Ninguém encontrado.</div>';
+  }
+  lista.addEventListener("click", function (ev) {
+    var o = ev.target.closest(".opt"); if (!o) return;
+    var v = o.getAttribute("data-v");
+    if (opts.multi) { marcados[v] = !marcados[v]; desenhar(); }
+    else { box.remove(); opts.onPick(v); }
+  });
+  busca.addEventListener("input", desenhar);
+  box.querySelector(".pk-fechar").onclick = function () { box.remove(); };
+  if (opts.multi) box.querySelector(".pk-ok").onclick = function () { box.remove(); opts.onDone(Object.keys(marcados).filter(function (k) { return marcados[k]; })); };
+  box.addEventListener("click", function (ev) { if (ev.target === box) box.remove(); });
+  desenhar();
+  setTimeout(function () { busca.focus(); }, 50);
+}
+function itensEncarregados(incluirSem) {
+  var favs = favoritos();
+  var arr = S.encs.map(function (e) {
+    var n = equipeDe(e.mat).length;
+    return { v: e.mat, t: (favs[e.mat] ? "⭐ " : "👷 ") + e.nome, s: e.mat + " · " + n + " pess. · " + (e.funcao || ""), fav: !!favs[e.mat] };
+  });
+  arr.sort(function (a, b) { return (b.fav - a.fav) || a.t.localeCompare(b.t); });
+  if (incluirSem) arr.unshift({ v: "__SEM__", t: "🚫 Deixar sem encarregado", s: "Tira a pessoa da equipe atual" });
+  return arr;
+}
+function itensPessoas(excluir) {
+  excluir = excluir || {};
+  return S.pessoas.filter(function (p) { return !excluir[p.mat]; }).map(function (p) {
+    return { v: p.mat, t: p.nome, s: p.mat + " · " + p.funcao + " · " + (p.enc ? "Enc.: " + p.enc : "sem encarregado") };
+  });
+}
+function favoritos() { return LS.get("ap_favs_" + S.mat, {}); }
+function alternarFav(mat) { var f = favoritos(); if (f[mat]) delete f[mat]; else f[mat] = 1; LS.set("ap_favs_" + S.mat, f); }
+
+function confirmar(titulo, html, txtOk, cb) {
+  var box = document.createElement("div");
+  box.className = "overlay";
+  box.innerHTML = '<div class="sheet"><div class="sheet-hd"><h3>' + esc(titulo) + '</h3></div><div class="sheet-bd">' + html + '</div>' +
+    '<div class="sheet-ft"><button class="btn btn-outline cf-n">Cancelar</button><button class="btn btn-success cf-s">' + esc(txtOk || "Confirmar") + "</button></div></div>";
+  $("modais").appendChild(box);
+  box.querySelector(".cf-n").onclick = function () { box.remove(); };
+  box.querySelector(".cf-s").onclick = function () { box.remove(); cb(); };
+}
+
+// ============================================================================
+// GRAVAR NO PDE
+// ============================================================================
+function resumoAlt(a) {
+  var p = S.porMat[a.mat] || { nome: a.mat };
+  var partes = [];
+  if (a.enc !== undefined && a.enc !== null) partes.push("Enc.: " + (a.enc ? (S.porMat[a.enc] || {}).nome || a.enc : "sem encarregado"));
+  if (a.cc) partes.push("C.C: " + a.cc);
+  if (a.turno) partes.push(a.turno);
+  return "<div class='person'><div class='grow'><div class='nm'>" + esc(p.nome) + "</div><div class='sub'>" + esc(partes.join(" · ")) + "</div></div></div>";
+}
+function gravar(alteracoes, obs, origem, depois) {
+  alteracoes = alteracoes.filter(function (a) {
+    var p = S.porMat[a.mat]; if (!p) return false;
+    var mud = false;
+    if (a.enc !== undefined && a.enc !== null && a.enc !== (p.matEnc || "")) mud = true;
+    if (a.cc && a.cc !== p.cc) mud = true;
+    if (a.turno && a.turno !== p.turno) mud = true;
+    return mud;
+  });
+  if (!alteracoes.length) { toast("Nada para mudar: já está assim no PDE.", "ok"); return; }
+  if (!navigator.onLine) { toast("Sem internet. Conecte para gravar.", "err"); return; }
+  var html = "<p class='muted'>" + alteracoes.length + " pessoa(s) vão ser alteradas no PDE:</p>" + alteracoes.slice(0, 60).map(resumoAlt).join("") +
+    (alteracoes.length > 60 ? "<p class='muted'>… e mais " + (alteracoes.length - 60) + ".</p>" : "");
+  confirmar("Confirmar alteração", html, "Gravar no PDE", function () {
+    toast("Gravando no PDE…", "", 2500);
+    api({ ap: "salvar", token: S.token, alteracoes: alteracoes, obs: obs || "", origem: origem || "Apontador Web" }, 90000).then(function (r) {
+      if (!r.ok) { toast(r.erro || "Erro ao gravar.", "err", 6000); return; }
+      // aplica na hora na tela
+      alteracoes.forEach(function (a) {
+        var p = S.porMat[a.mat]; if (!p) return;
+        if ((r.erros || []).some(function (e) { return e.indexOf(a.mat) === 0; })) return;
+        if (a.enc !== undefined && a.enc !== null) { p.matEnc = a.enc; p.enc = a.enc ? (S.porMat[a.enc] || {}).nome || "" : ""; }
+        if (a.cc) p.cc = a.cc;
+        if (a.turno) p.turno = a.turno;
+      });
+      montarIndices();
+      S.hist.carregado = false;
+      var msg = "✅ " + r.gravados + " alteração(ões) gravada(s) no PDE.";
+      if (r.erros && r.erros.length) { toast(msg + " " + r.erros.length + " não gravada(s): " + r.erros.slice(0, 2).join("; "), "err", 9000); }
+      else toast(msg, "ok", 4000);
+      if (depois) depois();
+      renderAba();
+      setTimeout(function () { carregarBase(true); }, 4000);
+    }).catch(function (e) { toast(e.message, "err", 6000); });
+  });
+}
+
+// ============================================================================
+// SELECTS DE C.C E TURNO
+// ============================================================================
+function preencherCc(sel, padrao, comManter) {
+  var h = comManter ? '<option value="">(Manter o atual)</option>' : "";
+  S.ccs.forEach(function (c) { h += '<option value="' + esc(c) + '"' + (c === padrao ? " selected" : "") + ">" + esc(ccTxt(c)) + "</option>"; });
+  sel.innerHTML = h;
+}
+function preencherTurno(sel, padrao, comManter) {
+  var h = comManter ? '<option value="">(Manter o atual)</option>' : "";
+  S.turnos.forEach(function (t) { h += '<option value="' + esc(t) + '"' + (t === padrao ? " selected" : "") + ">" + esc(t) + "</option>"; });
+  sel.innerHTML = h;
+}
+function pessoaHtml(p, extra) {
+  return '<div class="nm">' + esc(p.nome) + '</div><div class="sub">#' + esc(p.mat) + " · " + esc(p.funcao) + "<br>" +
+    (p.enc ? '<span class="badge b-enc">' + esc(p.enc) + "</span>" : '<span class="badge b-none">SEM ENCARREGADO</span>') +
+    badgeCc(p.cc) + badgeTurno(p.turno) + (extra || "") + "</div>";
+}
+
+// ============================================================================
+// ABA REMANEJAR
+// ============================================================================
+function renderRemanejar() {
+  var r = S.rem;
+  document.querySelectorAll("#segRem button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-v") === r.modo); });
+  $("remEquipe").classList.toggle("hidden", r.modo !== "equipe");
+  $("remPessoa").classList.toggle("hidden", r.modo !== "pessoa");
+  if (r.modo === "equipe") {
+    var enc = S.porMat[r.enc];
+    $("remEncBtn").innerHTML = enc ? "<span>👷 " + esc(enc.nome) + "</span><span>▾</span>" : '<span class="ph">Escolher encarregado…</span><span>▾</span>';
+    var eq = enc ? equipeDe(enc.mat) : [];
+    if (enc) {
+      $("remEquipeAtual").textContent = "Equipe hoje: " + eq.length + " pessoa(s).";
+      $("remTimeCard").classList.remove("hidden");
+      $("remTimeTit").textContent = "Equipe atual de " + primeiroNome(enc.nome) + " (" + eq.length + ")";
+      $("remTime").innerHTML = eq.length ? eq.map(function (p) {
+        return '<div class="person"><div class="grow">' + pessoaHtml(p) + '</div><button class="btn btn-danger btn-sm" data-tirar="' + esc(p.mat) + '">Tirar</button></div>';
+      }).join("") : '<div class="empty">Ninguém na equipe ainda.</div>';
+    } else { $("remEquipeAtual").textContent = ""; $("remTimeCard").classList.add("hidden"); }
+    var selHtml = r.sel.map(function (m) {
+      var p = S.porMat[m]; if (!p) return "";
+      var ja = enc && p.matEnc === enc.mat;
+      return '<div class="person sel"><div class="grow">' + pessoaHtml(p, ja ? ' <span class="badge b-enc">JÁ ESTÁ NA EQUIPE</span>' : "") + '</div><button class="btn btn-outline btn-sm" data-rem="' + esc(m) + '">✕</button></div>';
+    }).join("");
+    $("remSelecionados").innerHTML = selHtml;
+    var b = $("remSalvar");
+    b.disabled = !(enc && r.sel.length);
+    b.textContent = enc && r.sel.length ? "Mover " + r.sel.length + " pessoa(s) para " + primeiroNome(enc.nome) : "Mover";
+  } else renderPessoa();
+}
+function escolherEncRem(mat) {
+  S.rem.enc = mat;
+  var eq = equipeDe(mat), enc = S.porMat[mat];
+  var ccSug = moda(eq.map(function (p) { return p.cc; })) || (enc ? enc.cc : "");
+  var tSug = moda(eq.map(function (p) { return p.turno; })) || (enc ? enc.turno : "");
+  preencherCc($("remCc"), ccSug, true);
+  if (ccSug) $("remCc").value = ccSug;
+  preencherTurno($("remTurno"), tSug, true);
+  if (tSug) $("remTurno").value = tSug;
+  renderRemanejar();
+}
+function addSelRem(mats) {
+  mats.forEach(function (m) { if (S.porMat[m] && S.rem.sel.indexOf(m) < 0) S.rem.sel.push(m); });
+  renderRemanejar();
+}
+function lerLote(txt) {
+  var achou = [], nao = [];
+  String(txt || "").split(/[\s,;|]+/).forEach(function (t) {
+    var m = limparMat(t); if (!m) return;
+    var mm = S.porMat[m] ? m : (S.porMat[String(parseInt(m, 10))] ? String(parseInt(m, 10)) : "");
+    if (mm) { if (achou.indexOf(mm) < 0) achou.push(mm); } else nao.push(t);
+  });
+  return { achou: achou, nao: nao };
+}
+function salvarRemanejar() {
+  var r = S.rem, cc = $("remCc").value, tu = $("remTurno").value;
+  var alts = r.sel.map(function (m) { return { mat: m, enc: r.enc, cc: cc || null, turno: tu || null }; });
+  gravar(alts, $("remObs").value, "Apontador Web: remanejar equipe", function () { r.sel = []; $("remObs").value = ""; $("remLote").value = ""; $("remLoteMsg").textContent = ""; });
+}
+
+function renderPessoa() {
+  var p = S.porMat[S.pes.mat];
+  $("pesBtn").innerHTML = p ? "<span>👤 " + esc(p.nome) + "</span><span>🔎</span>" : '<span class="ph">Buscar por nome ou matrícula…</span><span>🔎</span>';
+  $("pesInfo").innerHTML = p ? '<div class="person" style="margin-top:10px"><div class="grow">' + pessoaHtml(p) + "</div></div>" : "";
+  $("pesForm").classList.toggle("hidden", !p);
+  if (!p) return;
+  var e = S.pes.enc === undefined ? p.matEnc : S.pes.enc;
+  var en = e === "" ? null : S.porMat[e];
+  $("pesEncBtn").innerHTML = en ? "<span>👷 " + esc(en.nome) + "</span><span>▾</span>" : (e === "" ? "<span>🚫 Sem encarregado</span><span>▾</span>" : '<span class="ph">Escolher…</span><span>▾</span>');
+}
+function escolherPessoa(mat) {
+  S.pes.mat = mat; S.pes.enc = undefined;
+  var p = S.porMat[mat];
+  preencherCc($("pesCc"), p.cc, false); if (!p.cc) $("pesCc").insertAdjacentHTML("afterbegin", '<option value="" selected>(Sem C.C)</option>');
+  preencherTurno($("pesTurno"), p.turno, false); if (!p.turno) $("pesTurno").insertAdjacentHTML("afterbegin", '<option value="" selected>(Sem turno)</option>');
+  renderPessoa();
+}
+function salvarPessoa(semEnc) {
+  var p = S.porMat[S.pes.mat]; if (!p) return;
+  var e = semEnc ? "" : (S.pes.enc === undefined ? null : S.pes.enc);
+  gravar([{ mat: p.mat, enc: e, cc: $("pesCc").value || null, turno: $("pesTurno").value || null }], $("pesObs").value, "Apontador Web: alterar pessoa",
+    function () { $("pesObs").value = ""; S.pes.enc = undefined; });
+}
+
+// ============================================================================
+// ABA TURNO
+// ============================================================================
+function renderTurno() {
+  var t = S.tur;
+  document.querySelectorAll("#segTurno button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-v") === t.modo); });
+  $("turEquipeBox").classList.toggle("hidden", t.modo !== "equipe");
+  $("turAvulsoBox").classList.toggle("hidden", t.modo !== "avulso");
+  var lista = [];
+  if (t.modo === "equipe") {
+    var enc = S.porMat[t.enc];
+    $("turEncBtn").innerHTML = enc ? "<span>👷 " + esc(enc.nome) + "</span><span>▾</span>" : '<span class="ph">Escolher encarregado…</span><span>▾</span>';
+    if (enc) lista = [enc].concat(equipeDe(enc.mat));
+  } else lista = t.avulsos.map(function (m) { return S.porMat[m]; }).filter(Boolean);
+  var marcadas = lista.filter(function (p) { return t.marc[p.mat] !== false; }).length;
+  $("turLista").innerHTML = lista.length ? ('<div class="row" style="margin-bottom:6px"><span class="muted">' + marcadas + " de " + lista.length + ' marcada(s)</span><button class="link" style="flex:none" id="turTodos">' + (marcadas === lista.length ? "Desmarcar todos" : "Marcar todos") + "</button></div>" +
+    lista.map(function (p) {
+      var on = t.marc[p.mat] !== false;
+      return '<label class="person' + (on ? " sel" : "") + '" style="margin:0 0 8px"><input type="checkbox" data-tm="' + esc(p.mat) + '"' + (on ? " checked" : "") + '><div class="grow">' + pessoaHtml(p) + "</div></label>";
+    }).join("")) : (t.modo === "equipe" ? "" : '<div class="muted">Cole matrículas ou busque pelo nome.</div>');
+  $("turChips").innerHTML = S.turnos.map(function (x) { return '<button class="chip' + (t.novo === x ? " on" : "") + '" data-nt="' + esc(x) + '">' + esc(x) + "</button>"; }).join("");
+  var b = $("turSalvar");
+  b.disabled = !(marcadas && t.novo);
+  b.textContent = marcadas && t.novo ? "Mudar " + marcadas + " pessoa(s) para " + t.novo : "Mudar turno";
+  S.tur._lista = lista;
+}
+function salvarTurno() {
+  var t = S.tur;
+  var alts = (t._lista || []).filter(function (p) { return t.marc[p.mat] !== false; }).map(function (p) { return { mat: p.mat, turno: t.novo }; });
+  gravar(alts, "", "Apontador Web: turno", function () { t.novo = ""; t.avulsos = []; $("turLote").value = ""; });
+}
+
+// ============================================================================
+// ABA EQUIPES
+// ============================================================================
+function renderEquipes() {
+  var e = S.eq, favs = favoritos(), nFav = Object.keys(favs).filter(function (m) { return S.encPorMat[m]; }).length;
+  $("segRota").innerHTML = '<button data-v="rota" class="' + (e.rota === "rota" ? "on" : "") + '">⭐ Minha rota (' + nFav + ')</button><button data-v="todos" class="' + (e.rota === "todos" ? "on" : "") + '">🌐 Todos (' + S.encs.length + ")</button>";
+  if (e.rota === "rota") {
+    $("eqEncBtn").classList.add("hidden");
+    var meus = S.encs.filter(function (x) { return favs[x.mat]; });
+    $("eqResumo").innerHTML = meus.length ? "Toque num encarregado para ver a equipe. Use a ⭐ para tirar ou pôr na sua rota." : "Você ainda não tem encarregados na sua rota. Em <b>Todos</b>, abra um encarregado e toque na ⭐.";
+    $("eqLista").innerHTML = meus.map(function (x) {
+      var eq = equipeDe(x.mat);
+      return '<div class="person" data-abrir="' + esc(x.mat) + '" style="cursor:pointer"><div class="grow"><div class="nm">⭐ ' + esc(x.nome) + '</div><div class="sub">' + eq.length + " pessoa(s) · " + badgeTurno(x.turno) + badgeCc(x.cc) + "</div></div><span>›</span></div>";
+    }).join("");
+    return;
+  }
+  $("eqEncBtn").classList.remove("hidden");
+  var enc = S.porMat[e.enc];
+  $("eqEncBtn").innerHTML = enc ? "<span>👷 " + esc(enc.nome) + "</span><span>▾</span>" : '<span class="ph">Escolher encarregado…</span><span>▾</span>';
+  if (!enc) { $("eqResumo").textContent = S.encs.length + " encarregados no PDE."; $("eqLista").innerHTML = ""; return; }
+  var eq = equipeDe(enc.mat);
+  var porT = {}; eq.forEach(function (p) { var k = p.turno || "SEM TURNO"; porT[k] = (porT[k] || 0) + 1; });
+  $("eqResumo").innerHTML = '<div class="row"><span>' + eq.length + " pessoa(s) · " + Object.keys(porT).map(function (k) { return esc(k) + ": " + porT[k]; }).join(" · ") +
+    '</span><button class="star" style="flex:none" data-fav="' + esc(enc.mat) + '">' + (favs[enc.mat] ? "⭐" : "☆") + "</button></div>";
+  $("eqLista").innerHTML = eq.length ? eq.map(function (p) {
+    return '<div class="person"><div class="grow">' + pessoaHtml(p) + '<div class="row" style="margin-top:8px"><button class="btn btn-outline btn-sm" data-transf="' + esc(p.mat) + '">↪ Transferir</button><button class="btn btn-danger btn-sm" data-tirar="' + esc(p.mat) + '">Tirar da equipe</button></div></div></div>';
+  }).join("") : '<div class="card empty">Ninguém vinculado a este encarregado.</div>';
+}
+
+// ============================================================================
+// ABA AUDITORIA (conferir efetivo x PDE)
+// ============================================================================
+function extrairTurno(txt) {
+  var s = norm(txt);
+  var m = s.match(/(?:^|[^0-9])([123])\s*[ºª°O]?\s*(?:TURNO|TRUNO|TURN|T)\b/) || s.match(/\b(?:TURNO|TRUNO)\s*([123])\b/);
+  return m ? m[1] + "º TURNO" : "";
+}
+function extrairCc(txt) { var m = String(txt).match(/\b(\d{3}\.\d{2}\.\d{3})\b/); return m ? m[1] : ""; }
+function conferirAuditoria() {
+  var linhas = $("audTexto").value.split(/\r?\n/);
+  var forcarT = S.aud.turno === "auto" ? "" : S.aud.turno;
+  var forcarCc = $("audCc").value;
+  var mapaNome = {}; S.pessoas.forEach(function (p) { mapaNome[norm(p.nome)] = p.mat; });
+  var nomesLongos = Object.keys(mapaNome).filter(function (n) { return n.length >= 8; });
+  var encsNorm = {}; S.encs.forEach(function (e) { encsNorm[norm(e.nome)] = 1; });
+  var equipes = [], equipeAtual = null, vistos = {}, naoAchou = [];
+  function ehLider(p, l) {
+    var f = norm(p.funcao), ln = norm(l);
+    if (/ENCARREGAD|SUPERVISOR|COORDENADOR/.test(f)) return true;
+    if (/\bENCARREGAD[OA]\s+(DE|[I123V]+)\b/.test(ln)) return true;
+    return !!encsNorm[norm(p.nome)];
+  }
+  linhas.forEach(function (raw) {
+    var l = String(raw).trim(); if (!l) return;
+    var ln = norm(l);
+    var pal = {}; (ln.match(/\b[A-Z]+\b/g) || []).forEach(function (w) { pal[w] = 1; });
+    if ((pal.MAT || pal.MATRICULA) && (pal.NOME || pal.FUNCAO)) return;
+    var semCc = l.replace(/\b\d{3}\.\d{2}\.\d{3}\b/g, " ");
+    var achou = "";
+    (semCc.match(/\b\d{2,9}\b/g) || []).some(function (n) {
+      if (S.porMat[n]) { achou = n; return true; }
+      var i = String(parseInt(n, 10)); if (S.porMat[i]) { achou = i; return true; }
+      return false;
+    });
+    if (!achou) {
+      l.split(/[\t|;,]+/).some(function (pc) { var k = norm(pc); if (mapaNome[k]) { achou = mapaNome[k]; return true; } return false; });
+    }
+    if (!achou && ln.length >= 8) {
+      var c = nomesLongos.filter(function (n) { return ln.indexOf(n) >= 0; });
+      if (c.length === 1) achou = mapaNome[c[0]];
+    }
+    if (!achou) { naoAchou.push(l); return; }
+    var p = S.porMat[achou], tl = extrairTurno(l), cl = extrairCc(l);
+    if (ehLider(p, l)) {
+      equipeAtual = equipes.filter(function (e) { return e.lider && e.lider.mat === p.mat; })[0];
+      if (!equipeAtual) { equipeAtual = { lider: p, turnoLider: tl, ccLider: cl, membros: [] }; equipes.push(equipeAtual); }
+      else { if (tl) equipeAtual.turnoLider = tl; if (cl) equipeAtual.ccLider = cl; }
+      return;
+    }
+    if (!equipeAtual) { naoAchou.push(l + "  (sem encarregado acima)"); return; }
+    if (vistos[achou]) return;
+    vistos[achou] = 1;
+    equipeAtual.membros.push({ p: p, turno: tl, cc: cl });
+  });
+
+  var certos = [], atualizar = [], sobrando = [], resumo = [];
+  equipes.forEach(function (eq) {
+    var L = eq.lider, timePde = equipeDe(L.mat);
+    var ccPad = forcarCc || eq.ccLider || moda(timePde.map(function (p) { return p.cc; })) || moda(eq.membros.map(function (m) { return m.p.cc; })) || L.cc;
+    var tPad = forcarT || eq.turnoLider || moda(eq.membros.map(function (m) { return m.turno; }));
+    resumo.push({ lider: L, n: eq.membros.length, cc: ccPad, turno: tPad });
+    if (tPad && L.turno !== tPad) atualizar.push({ mat: L.mat, enc: null, cc: null, turno: tPad, motivo: "Encarregado · Turno: " + (L.turno || "vazio") + " → " + tPad });
+    var naLista = {};
+    eq.membros.forEach(function (m) {
+      var p = m.p; naLista[p.mat] = 1;
+      var tEsp = forcarT || m.turno || tPad;
+      var ccEsp = forcarCc || m.cc || ((!p.cc || p.matEnc !== L.mat) ? ccPad : p.cc);
+      var mot = [];
+      if (p.matEnc !== L.mat) mot.push("Enc.: " + (p.enc || "sem") + " → " + L.nome);
+      if (ccEsp && p.cc !== ccEsp) mot.push("C.C: " + (p.cc || "sem") + " → " + ccEsp);
+      if (tEsp && p.turno !== tEsp) mot.push("Turno: " + (p.turno || "sem") + " → " + tEsp);
+      if (!mot.length) certos.push(p);
+      else atualizar.push({ mat: p.mat, enc: L.mat, cc: ccEsp || null, turno: tEsp || null, motivo: mot.join(" · ") });
+    });
+    timePde.forEach(function (p) { if (!naLista[p.mat]) sobrando.push({ mat: p.mat, enc: "", motivo: "Está na equipe de " + L.nome + " no PDE, mas não veio no efetivo" }); });
+  });
+  atualizar.forEach(function (a) { a.on = true; }); sobrando.forEach(function (a) { a.on = true; });
+  S.aud.res = { certos: certos, atualizar: atualizar, sobrando: sobrando, resumo: resumo, naoAchou: naoAchou };
+  renderAuditoria();
+}
+function renderAuditoria() {
+  $("audTurnoChips").innerHTML = [["auto", "⚡ Automático"]].concat(S.turnos.map(function (t) { return [t, t]; })).map(function (x) {
+    return '<button class="chip' + (S.aud.turno === x[0] ? " on" : "") + '" data-at="' + esc(x[0]) + '">' + esc(x[1]) + "</button>";
+  }).join("");
+  var R = S.aud.res, out = $("audResultado");
+  if (!R) { out.innerHTML = ""; return; }
+  if (!R.resumo.length) { out.innerHTML = '<div class="card empty">Não encontrei nenhum encarregado na lista. Coloque a linha do encarregado antes da equipe dele.' + (R.naoAchou.length ? "<br><br>" + R.naoAchou.length + " linha(s) não reconhecida(s)." : "") + "</div>"; return; }
+  var h = '<div class="card"><div class="kpis"><div class="kpi k-green"><b>' + R.certos.length + '</b><span>Certos</span></div><div class="kpi k-amber"><b>' + R.atualizar.length +
+    '</b><span>Atualizar</span></div><div class="kpi k-red"><b>' + R.sobrando.length + "</b><span>Sobrando</span></div></div>" +
+    R.resumo.map(function (r) { return '<div class="muted" style="margin-bottom:4px">👷 <b>' + esc(r.lider.nome) + "</b> · " + r.n + " na lista · C.C " + esc(r.cc || "atual") + " · " + esc(r.turno || "turno atual") + "</div>"; }).join("");
+  if (!R.atualizar.length && !R.sobrando.length) h += '<div class="banner blue" style="margin:10px 0 0">✅ Tudo certo: o PDE já está igual ao efetivo.</div>';
+  h += "</div>";
+  function bloco(tit, arr, tipo) {
+    if (!arr.length) return "";
+    var marc = arr.filter(function (a) { return a.on; }).length;
+    return '<div class="card"><div class="card-title"><span>' + tit + " (" + arr.length + ')</span><button class="link" data-audtodos="' + tipo + '">' + (marc === arr.length ? "Desmarcar todos" : "Marcar todos") + "</button></div>" +
+      arr.map(function (a, i) {
+        var p = S.porMat[a.mat];
+        return '<label class="person' + (a.on ? " sel" : "") + '" style="margin:0 0 8px"><input type="checkbox" data-aud="' + tipo + ":" + i + '"' + (a.on ? " checked" : "") + '><div class="grow">' + pessoaHtml(p) + '<div class="diff">' + esc(a.motivo) + "</div></div></label>";
+      }).join("") + "</div>";
+  }
+  h += bloco("🟡 Atualizar no PDE", R.atualizar, "a") + bloco("🔴 Tirar da equipe (não vieram no efetivo)", R.sobrando, "s");
+  var nSel = R.atualizar.filter(function (a) { return a.on; }).length + R.sobrando.filter(function (a) { return a.on; }).length;
+  if (R.atualizar.length || R.sobrando.length) h += '<button class="btn btn-success" id="audGravar"' + (nSel ? "" : " disabled") + ' style="margin-bottom:12px">Deixar o PDE igual ao efetivo (' + nSel + ")</button>";
+  if (R.naoAchou.length) h += '<div class="card"><div class="card-title">⚠️ Não reconhecidos (' + R.naoAchou.length + ')</div><div class="muted">Não achei essas linhas entre os ativos do PDE (matrícula errada, demitido ou ainda não lançado):</div><div style="font-size:12px;margin-top:6px">' + R.naoAchou.slice(0, 40).map(esc).join("<br>") + "</div></div>";
+  if (R.certos.length) h += '<div class="card"><div class="card-title">🟢 Certos (' + R.certos.length + ')</div><div class="muted">' + R.certos.map(function (p) { return esc(p.nome); }).join(" · ") + "</div></div>";
+  out.innerHTML = h;
+}
+function gravarAuditoria() {
+  var R = S.aud.res;
+  var alts = R.atualizar.filter(function (a) { return a.on; }).map(function (a) { return { mat: a.mat, enc: a.enc, cc: a.cc, turno: a.turno }; })
+    .concat(R.sobrando.filter(function (a) { return a.on; }).map(function (a) { return { mat: a.mat, enc: "" }; }));
+  gravar(alts, "", "Apontador Web: auditoria de efetivo", function () { S.aud.res = null; });
+}
+function lerArquivoAuditoria(file) {
+  var nome = file.name.toLowerCase();
+  var tArq = extrairTurno(file.name);
+  if (tArq && S.aud.turno === "auto") { S.aud.turno = tArq; }
+  if (nome.endsWith(".csv")) {
+    var fr = new FileReader();
+    fr.onload = function () { $("audTexto").value = String(fr.result).replace(/;/g, "\t"); renderAuditoria(); conferirAuditoria(); };
+    fr.readAsText(file, "ISO-8859-1");
+    return;
+  }
+  function processar() {
+    var fr2 = new FileReader();
+    fr2.onload = function () {
+      try {
+        var wb = XLSX.read(new Uint8Array(fr2.result), { type: "array" });
+        var txt = [];
+        wb.SheetNames.forEach(function (sn) {
+          XLSX.utils.sheet_to_json(wb.Sheets[sn], { header: 1, raw: false, defval: "" }).forEach(function (row) {
+            var l = row.filter(function (c) { return String(c).trim() !== ""; }).join("\t");
+            if (l) txt.push(l);
+          });
+        });
+        $("audTexto").value = txt.join("\n");
+        renderAuditoria(); conferirAuditoria();
+      } catch (e) { toast("Não consegui ler a planilha: " + e.message, "err"); }
+    };
+    fr2.readAsArrayBuffer(file);
+  }
+  if (window.XLSX) return processar();
+  toast("Abrindo a planilha…", "", 2000);
+  var sc = document.createElement("script");
+  sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+  sc.onload = processar;
+  sc.onerror = function () { toast("Sem internet para abrir planilha. Copie e cole as linhas.", "err"); };
+  document.head.appendChild(sc);
+}
+
+// ============================================================================
+// ABA HISTÓRICO
+// ============================================================================
+function carregarHistorico() {
+  $("histLista").innerHTML = '<div class="loading"><span class="spinner dark"></span></div>';
+  api({ ap: "historico", token: S.token, limite: 200 }).then(function (r) {
+    if (!r.ok) throw new Error(r.erro || "Erro no histórico.");
+    S.hist.itens = r.itens || []; S.hist.carregado = true;
+    var quem = {}; S.hist.itens.forEach(function (i) { var k = i[7] || "Não identificado"; quem[k] = (quem[k] || 0) + 1; });
+    var atual = $("histFiltro").value;
+    $("histFiltro").innerHTML = '<option value="">Todos (' + S.hist.itens.length + ")</option>" + Object.keys(quem).sort(function (a, b) { return quem[b] - quem[a]; })
+      .map(function (k) { return '<option value="' + esc(k) + '">' + esc(k) + " (" + quem[k] + ")</option>"; }).join("");
+    $("histFiltro").value = atual || "";
+    renderHistorico();
+  }).catch(function (e) { $("histLista").innerHTML = '<div class="card empty">' + esc(e.message) + "</div>"; });
+}
+function renderHistorico() {
+  if (!S.hist.carregado) { carregarHistorico(); return; }
+  var f = $("histFiltro").value, q = norm($("histBusca").value);
+  var it = S.hist.itens.filter(function (i) { return (!f || i[7] === f) && (!q || norm(i[1] + " " + i[2]).indexOf(q) >= 0); });
+  $("histResumo").textContent = it.length + " movimentação(ões) mostradas (as mais recentes primeiro).";
+  $("histLista").innerHTML = it.length ? it.slice(0, 200).map(function (i) {
+    var d = [];
+    if (i[3] !== i[4]) d.push("👷 " + (i[3] || "-") + " → <b>" + esc(i[4] || "-") + "</b>");
+    if (i[5] !== i[6]) d.push("🏢 " + esc(i[5] || "-") + " → <b>" + esc(i[6] || "-") + "</b>");
+    if (i[8]) d.push("📝 " + esc(i[8]));
+    return '<div class="hist"><div class="t">' + esc(i[0]) + " · por " + esc(i[7] || "?") + '</div><div class="n">' + esc(i[2]) + ' <span class="muted">#' + esc(i[1]) + '</span></div><div class="d">' + d.join("<br>") + "</div></div>";
+  }).join("") : '<div class="card empty">Nenhuma movimentação encontrada.</div>';
+}
+
+// ============================================================================
+// NAVEGAÇÃO
+// ============================================================================
+function irAba(a) {
+  S.aba = a;
+  document.querySelectorAll("#nav button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-aba") === a); });
+  renderAba();
+  window.scrollTo(0, 0);
+}
+function renderAba() {
+  document.querySelectorAll(".aba").forEach(function (s) { s.classList.add("hidden"); });
+  if (!S.carregado) return;
+  $("aba-" + S.aba).classList.remove("hidden");
+  if (S.aba === "remanejar") renderRemanejar();
+  else if (S.aba === "turno") renderTurno();
+  else if (S.aba === "equipes") renderEquipes();
+  else if (S.aba === "auditoria") { if (!$("audCc").options.length) { preencherCc($("audCc"), "", false); $("audCc").insertAdjacentHTML("afterbegin", '<option value="" selected>(Automático: C.C da equipe no PDE)</option>'); } renderAuditoria(); }
+  else if (S.aba === "historico") renderHistorico();
+}
+
+// ============================================================================
+// ATUALIZAÇÃO DO APP (mesma ideia do RDC Web: aviso + 1 toque)
+// ============================================================================
+function cmpVersao(a, b) {
+  var x = String(a).split("."), y = String(b).split(".");
+  for (var i = 0; i < 3; i++) { var d = (parseInt(x[i], 10) || 0) - (parseInt(y[i], 10) || 0); if (d) return d; }
+  return 0;
+}
+function checarVersao() {
+  if (!navigator.onLine) return;
+  fetch("version.json?t=" + Date.now(), { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
+    if (v && v.versao && cmpVersao(v.versao, APP_VERSAO) > 0) {
+      S._novaVersao = v.versao;
+      $("bannerVersaoTxt").textContent = "Versão " + v.versao + (v.notas ? ": " + v.notas : "");
+      $("bannerVersao").classList.remove("hidden");
+      if (v.obrigatoria) atualizarApp(v.versao);
+    }
+  }).catch(function () {});
+}
+function atualizarApp(v) {
+  var u = location.href.split("?")[0].split("#")[0];
+  location.replace(u + "?v=" + encodeURIComponent(v || Date.now()));
+}
+
+// ============================================================================
+// EVENTOS
+// ============================================================================
+function ligarEventos() {
+  $("lgBtn").onclick = entrar;
+  $("lgSenha").addEventListener("keydown", function (e) { if (e.key === "Enter") entrar(); });
+  $("lgMat").addEventListener("keydown", function (e) { if (e.key === "Enter") $("lgSenha").focus(); });
+  $("btnAtualizar").onclick = function () { carregarBase(); };
+  $("btnAtualizarApp").onclick = function () { atualizarApp(S._novaVersao); };
+  $("btnMenu").onclick = function () {
+    confirmar("Menu", '<p><b>' + esc(S.nome) + '</b><br><span class="muted">Matrícula ' + esc(S.mat) + '</span></p><p class="muted">Apontador Web versão ' + esc(APP_VERSAO) +
+      "<br>PDE carregado às " + esc(S.geradoEm) + "<br>" + esc(NOME_OBRA) + '</p><p class="muted">Dica: no celular, use "Adicionar à tela inicial" para abrir como aplicativo.</p>', "Sair da conta", function () { sair(false); });
+  };
+  document.querySelectorAll("#nav button").forEach(function (b) { b.onclick = function () { irAba(b.getAttribute("data-aba")); }; });
+
+  // Remanejar
+  document.querySelectorAll("#segRem button").forEach(function (b) { b.onclick = function () { S.rem.modo = b.getAttribute("data-v"); renderRemanejar(); }; });
+  $("remEncBtn").onclick = function () { abrirPicker({ titulo: "Para qual encarregado?", itens: itensEncarregados(false), onPick: escolherEncRem }); };
+  $("remAddBtn").onclick = function () {
+    var ex = {}; S.rem.sel.forEach(function (m) { ex[m] = 1; }); if (S.rem.enc) ex[S.rem.enc] = 1;
+    abrirPicker({ titulo: "Quem vai para a equipe?", itens: itensPessoas(ex), multi: true, onDone: addSelRem });
+  };
+  $("remLote").addEventListener("input", function () {
+    var r = lerLote(this.value);
+    $("remLoteMsg").innerHTML = (r.achou.length ? "✅ " + r.achou.length + " reconhecida(s). " : "") + (r.nao.length ? "⚠️ Não achei nos ativos: " + esc(r.nao.join(", ")) : "");
+    if (r.achou.length) addSelRem(r.achou);
+  });
+  $("remSelecionados").addEventListener("click", function (e) { var b = e.target.closest("[data-rem]"); if (!b) return; var m = b.getAttribute("data-rem"); S.rem.sel = S.rem.sel.filter(function (x) { return x !== m; }); renderRemanejar(); });
+  $("remTime").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-tirar]"); if (!b) return;
+    gravar([{ mat: b.getAttribute("data-tirar"), enc: "" }], "", "Apontador Web: tirar da equipe");
+  });
+  $("remSalvar").onclick = salvarRemanejar;
+  $("pesBtn").onclick = function () { abrirPicker({ titulo: "Buscar colaborador", itens: itensPessoas(), onPick: escolherPessoa }); };
+  $("pesEncBtn").onclick = function () {
+    abrirPicker({ titulo: "Novo encarregado", itens: itensEncarregados(true), onPick: function (v) { S.pes.enc = v === "__SEM__" ? "" : v; renderPessoa(); } });
+  };
+  $("pesSalvar").onclick = function () { salvarPessoa(false); };
+  $("pesSemEnc").onclick = function () { salvarPessoa(true); };
+
+  // Turno
+  document.querySelectorAll("#segTurno button").forEach(function (b) { b.onclick = function () { S.tur.modo = b.getAttribute("data-v"); S.tur.marc = {}; renderTurno(); }; });
+  $("turEncBtn").onclick = function () { abrirPicker({ titulo: "Encarregado", itens: itensEncarregados(false), onPick: function (v) { S.tur.enc = v; S.tur.marc = {}; renderTurno(); } }); };
+  $("turLote").addEventListener("input", function () { var r = lerLote(this.value); r.achou.forEach(function (m) { if (S.tur.avulsos.indexOf(m) < 0) S.tur.avulsos.push(m); }); renderTurno(); });
+  $("turAddBtn").onclick = function () { abrirPicker({ titulo: "Adicionar pessoas", itens: itensPessoas(), multi: true, onDone: function (ms) { ms.forEach(function (m) { if (S.tur.avulsos.indexOf(m) < 0) S.tur.avulsos.push(m); }); renderTurno(); } }); };
+  $("turLista").addEventListener("change", function (e) { var c = e.target.closest("[data-tm]"); if (!c) return; S.tur.marc[c.getAttribute("data-tm")] = c.checked; renderTurno(); });
+  $("turLista").addEventListener("click", function (e) {
+    if (e.target.id !== "turTodos") return;
+    var l = S.tur._lista || [], todas = l.every(function (p) { return S.tur.marc[p.mat] !== false; });
+    l.forEach(function (p) { S.tur.marc[p.mat] = !todas; }); renderTurno();
+  });
+  $("turChips").addEventListener("click", function (e) { var c = e.target.closest("[data-nt]"); if (!c) return; S.tur.novo = c.getAttribute("data-nt"); renderTurno(); });
+  $("turSalvar").onclick = salvarTurno;
+
+  // Equipes
+  $("segRota").addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; S.eq.rota = b.getAttribute("data-v"); renderEquipes(); });
+  $("eqEncBtn").onclick = function () { abrirPicker({ titulo: "Encarregado", itens: itensEncarregados(false), onPick: function (v) { S.eq.enc = v; renderEquipes(); } }); };
+  $("eqResumo").addEventListener("click", function (e) { var b = e.target.closest("[data-fav]"); if (!b) return; alternarFav(b.getAttribute("data-fav")); renderEquipes(); });
+  $("eqLista").addEventListener("click", function (e) {
+    var a = e.target.closest("[data-abrir]"); if (a) { S.eq.enc = a.getAttribute("data-abrir"); S.eq.rota = "todos"; renderEquipes(); return; }
+    var t = e.target.closest("[data-tirar]"); if (t) { gravar([{ mat: t.getAttribute("data-tirar"), enc: "" }], "", "Apontador Web: tirar da equipe"); return; }
+    var tr = e.target.closest("[data-transf]");
+    if (tr) {
+      var m = tr.getAttribute("data-transf");
+      abrirPicker({ titulo: "Transferir " + primeiroNome((S.porMat[m] || {}).nome) + " para…", itens: itensEncarregados(false).filter(function (x) { return x.v !== S.eq.enc; }), onPick: function (v) { gravar([{ mat: m, enc: v }], "", "Apontador Web: transferir"); } });
+    }
+  });
+
+  // Auditoria
+  $("audTurnoChips").addEventListener("click", function (e) { var c = e.target.closest("[data-at]"); if (!c) return; S.aud.turno = c.getAttribute("data-at"); if (S.aud.res) conferirAuditoria(); else renderAuditoria(); });
+  $("audConferir").onclick = function () { if (!$("audTexto").value.trim()) { toast("Cole a lista do efetivo primeiro.", "err"); return; } conferirAuditoria(); };
+  $("audLimpar").onclick = function () { $("audTexto").value = ""; S.aud.res = null; renderAuditoria(); };
+  $("audCc").onchange = function () { if (S.aud.res) conferirAuditoria(); };
+  $("audArquivo").onchange = function () { if (this.files && this.files[0]) lerArquivoAuditoria(this.files[0]); this.value = ""; };
+  $("audResultado").addEventListener("change", function (e) {
+    var c = e.target.closest("[data-aud]"); if (!c) return;
+    var p = c.getAttribute("data-aud").split(":"); (p[0] === "a" ? S.aud.res.atualizar : S.aud.res.sobrando)[+p[1]].on = c.checked; renderAuditoria();
+  });
+  $("audResultado").addEventListener("click", function (e) {
+    if (e.target.id === "audGravar") { gravarAuditoria(); return; }
+    var t = e.target.closest("[data-audtodos]"); if (!t) return;
+    var arr = t.getAttribute("data-audtodos") === "a" ? S.aud.res.atualizar : S.aud.res.sobrando;
+    var todas = arr.every(function (a) { return a.on; }); arr.forEach(function (a) { a.on = !todas; }); renderAuditoria();
+  });
+
+  // Histórico
+  $("histAtualizar").onclick = carregarHistorico;
+  $("histFiltro").onchange = renderHistorico;
+  $("histBusca").addEventListener("input", renderHistorico);
+
+  // Rede e atualização
+  function rede() {
+    var on = navigator.onLine;
+    $("pillRede").className = "pill " + (on ? "pill-online" : "pill-offline");
+    $("pillRede").textContent = on ? "Online" : "Offline";
+    $("bannerOffline").classList.toggle("hidden", on);
+  }
+  window.addEventListener("online", function () { rede(); carregarBase(true); checarVersao(); });
+  window.addEventListener("offline", rede);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && S.token) {
+      checarVersao();
+      if (Date.now() - (S._ultimaCarga || 0) > 120000) { S._ultimaCarga = Date.now(); carregarBase(true); }
+    }
+  });
+  rede();
+}
+
+function iniciarApp() {
+  $("telaLogin").classList.add("hidden");
+  $("telaApp").classList.remove("hidden");
+  var cache = LS.get("ap_base", null);
+  if (cache && cache.ok) { aplicarBase(cache); $("carregando").classList.add("hidden"); atualizarTopo(); renderAba(); }
+  S._ultimaCarga = Date.now();
+  carregarBase(!!S.carregado);
+  checarVersao();
+  setInterval(function () { if (document.visibilityState === "visible" && S.token) { S._ultimaCarga = Date.now(); carregarBase(true); } }, 180000);
+  setInterval(checarVersao, 600000);
+}
+
+(function () {
+  if (MODO_TESTE) {
+    var bt = document.createElement("div");
+    bt.style.cssText = "background:#7c3aed;color:#fff;text-align:center;font-size:12px;font-weight:700;padding:5px 8px;position:relative;z-index:70";
+    bt.textContent = "VERSÃO DE TESTE · dados fictícios da demonstração (não mexe no PDE da obra)";
+    document.body.insertBefore(bt, document.body.firstChild);
+  }
+  document.querySelectorAll(".vers").forEach(function (e) { e.textContent = APP_VERSAO; });
+  ligarEventos();
+  var s = LS.get("ap_sessao", null);
+  if (s && s.token) { S.token = s.token; S.nome = s.nome; S.mat = s.mat; iniciarApp(); }
+  else mostrarLogin();
+})();
+</script>
+</body>
+</html>
