@@ -302,7 +302,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.1.0";
+var APP_VERSAO = "1.1.1";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -431,7 +431,7 @@ function montarIndices() {
   var ehEnc = {};
   S.pessoas.forEach(function (p) {
     if (p.matEnc && S.porMat[p.matEnc]) ehEnc[p.matEnc] = true;
-    if (/ENCARREGAD|LIDER/.test(norm(p.funcao)) && !gestao.test(norm(p.funcao))) ehEnc[p.mat] = true;
+    if (/ENCARREG|LIDER|CHEFE DE EQUIPE|FEITOR|CAPATAZ/.test(norm(p.funcao)) && !gestao.test(norm(p.funcao))) ehEnc[p.mat] = true;
   });
   S.encs = Object.keys(ehEnc).map(function (m) { return S.porMat[m]; }).filter(Boolean)
     .sort(function (a, b) { return a.nome.localeCompare(b.nome); });
@@ -481,7 +481,7 @@ function abrirPicker(opts) {
   var lista = box.querySelector(".pk-lista"), busca = box.querySelector(".pk-busca");
   function desenhar() {
     var q = norm(busca.value), n = 0, html = "";
-    for (var i = 0; i < opts.itens.length && n < 120; i++) {
+    for (var i = 0; i < opts.itens.length && n < 3000; i++) {
       var it = opts.itens[i];
       if (q && norm(it.t + " " + (it.s || "") + " " + it.v).indexOf(q) < 0) continue;
       n++;
