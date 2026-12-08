@@ -115,6 +115,8 @@
   .diff { font-size: 12px; color: #92400e; margin-top: 3px; }
   .star { background: none; border: none; font-size: 20px; cursor: pointer; padding: 0 4px; }
   .sep { height: 1px; background: var(--border); margin: 12px 0; }
+  .favbox { background: #fffbeb; border: 1px solid #fde68a; border-radius: 11px; padding: 9px 10px; margin-bottom: 10px; }
+  .favbox .chip { padding: 6px 10px; font-size: 12.5px; }
   .link { color: var(--blue); font-weight: 700; cursor: pointer; text-decoration: underline; background: none; border: none; font-size: 12.5px; padding: 0; }
 </style>
 </head>
@@ -168,6 +170,7 @@
       <div id="remEquipe">
         <div class="card">
           <div class="card-title">1. Para qual encarregado?</div>
+          <div id="remFavs"></div>
           <button class="picker-btn" id="remEncBtn"><span class="ph">Escolher encarregado…</span><span>▾</span></button>
           <div class="grid2">
             <div><label>C.C</label><select id="remCc"></select></div>
@@ -223,6 +226,7 @@
       </div>
       <div class="card">
         <div id="turEquipeBox">
+          <div id="turFavs"></div>
           <label style="margin-top:0">Encarregado</label>
           <button class="picker-btn" id="turEncBtn"><span class="ph">Escolher encarregado…</span><span>▾</span></button>
         </div>
@@ -242,6 +246,7 @@
     <section id="aba-equipes" class="aba hidden">
       <div class="card">
         <div class="seg" id="segRota" style="margin-bottom:8px"></div>
+        <div id="eqFavs"></div>
         <button class="picker-btn" id="eqEncBtn"><span class="ph">Escolher encarregado…</span><span>▾</span></button>
         <div id="eqResumo" class="muted" style="margin-top:8px"></div>
       </div>
@@ -297,10 +302,10 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.0.0";
-var API_URL = "https://script.google.com/macros/s/AKfycbywxy_UtDooDs6ZMJJCxVwfeGvlXyL3sVwQTRnXzdXlJtjNbTsy0sr2O2nzBAOf2-MeQQ/exec";
+var APP_VERSAO = "1.1.0";
+var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
-var MODO_TESTE = true;
+var MODO_TESTE = false;
 
 // ============================================================================
 // ESTADO
@@ -312,7 +317,7 @@ var S = {
   rem: { modo: "equipe", enc: "", sel: [] },
   pes: { mat: "", enc: undefined },
   tur: { modo: "equipe", enc: "", marc: {}, avulsos: [], novo: "" },
-  eq: { enc: "", rota: "todos" },
+  eq: { enc: "", rota: "rota" },
   aud: { turno: "auto", res: null },
   hist: { itens: [], carregado: false }
 };
@@ -412,6 +417,7 @@ function aplicarBase(b) {
   S.ccs = (b.ccs || []).map(function (c) { return c[0]; });
   S.ccDesc = {}; (b.ccs || []).forEach(function (c) { S.ccDesc[c[0]] = c[1]; });
   if (b.turnos && b.turnos.length) S.turnos = b.turnos;
+  if (Array.isArray(b.favoritos)) S.favs = b.favoritos.length ? b.favoritos : (S.favs && S.favs.length ? S.favs : LS.get("ap_favs_" + S.mat, []));
   S.pessoas = (b.pessoas || []).map(function (r) {
     return { mat: r[0], nome: r[1], funcao: r[2], disc: r[3], turno: turnoPad(r[4]), cc: r[5], matEnc: r[6], enc: r[7] };
   });
@@ -443,6 +449,7 @@ function carregarBase(silencioso) {
     if (!b.ok) throw new Error(b.erro || "Erro ao carregar o PDE.");
     aplicarBase(b);
     LS.set("ap_base", b);
+    if (!listaFavs().length && !S._avisouFav) { S._avisouFav = true; setTimeout(function () { confirmar("⭐ Seus encarregados", "<p>Escolha os encarregados que você acompanha. Eles vão aparecer sempre no topo, sem precisar procurar.</p>", "Escolher agora", escolherFavoritos); }, 600); }
     $("carregando").classList.add("hidden");
     atualizarTopo();
     renderAba();
@@ -463,12 +470,13 @@ function atualizarTopo() {
 function abrirPicker(opts) {
   // opts: titulo, itens [{v, t, s}], multi, onPick(v) / onDone([v]), extraTopo
   var marcados = {};
+  (opts.marcados || []).forEach(function (m) { marcados[m] = true; });
   var box = document.createElement("div");
   box.className = "overlay";
   box.innerHTML = '<div class="sheet"><div class="sheet-hd"><h3>' + esc(opts.titulo) + '</h3>' +
     '<input type="search" placeholder="Buscar por nome ou matrícula…" class="pk-busca"></div>' +
     '<div class="sheet-bd pk-lista"></div>' +
-    '<div class="sheet-ft"><button class="btn btn-outline pk-fechar">Fechar</button>' + (opts.multi ? '<button class="btn btn-primary pk-ok">Adicionar</button>' : "") + "</div></div>";
+    '<div class="sheet-ft"><button class="btn btn-outline pk-fechar">Fechar</button>' + (opts.multi ? '<button class="btn btn-primary pk-ok">' + esc(opts.txtOk || "Adicionar") + "</button>" : "") + "</div></div>";
   $("modais").appendChild(box);
   var lista = box.querySelector(".pk-lista"), busca = box.querySelector(".pk-busca");
   function desenhar() {
@@ -510,8 +518,33 @@ function itensPessoas(excluir) {
     return { v: p.mat, t: p.nome, s: p.mat + " · " + p.funcao + " · " + (p.enc ? "Enc.: " + p.enc : "sem encarregado") };
   });
 }
-function favoritos() { return LS.get("ap_favs_" + S.mat, {}); }
-function alternarFav(mat) { var f = favoritos(); if (f[mat]) delete f[mat]; else f[mat] = 1; LS.set("ap_favs_" + S.mat, f); }
+function favoritos() { var f = {}; (S.favs || []).forEach(function (m) { f[m] = 1; }); return f; }
+function listaFavs() { return (S.favs || []).filter(function (m) { return S.encPorMat[m]; }); }
+function salvarFavs(lista, silencioso) {
+  S.favs = lista.slice();
+  LS.set("ap_favs_" + S.mat, S.favs);
+  renderAba();
+  api({ ap: "favoritos", token: S.token, lista: S.favs }).then(function (r) {
+    if (!r.ok) throw new Error(r.erro || "erro");
+    if (!silencioso) toast("⭐ Seus encarregados foram salvos.", "ok");
+  }).catch(function () { toast("Favoritos salvos só neste celular (sem internet agora).", "err"); });
+}
+function alternarFav(mat) {
+  var l = (S.favs || []).slice(), i = l.indexOf(mat);
+  if (i >= 0) l.splice(i, 1); else l.push(mat);
+  salvarFavs(l, true);
+}
+function escolherFavoritos() {
+  abrirPicker({ titulo: "⭐ Meus encarregados (toque para marcar)", itens: S.encs.map(function (e) {
+    return { v: e.mat, t: e.nome, s: e.mat + " · " + equipeDe(e.mat).length + " pess. · " + (e.funcao || "") };
+  }), multi: true, marcados: listaFavs(), txtOk: "Salvar favoritos", onDone: function (ms) { salvarFavs(ms); } });
+}
+function chipsFavs(alvo, atual) {
+  var l = listaFavs();
+  if (!l.length) return '<div class="favbox"><button class="link" data-favedit="1">⭐ Escolher meus encarregados favoritos</button></div>';
+  return '<div class="favbox"><div class="muted" style="margin-bottom:6px">⭐ Meus encarregados · <button class="link" data-favedit="1">editar</button></div><div class="chips">' +
+    l.map(function (m) { var e = S.porMat[m]; return '<button class="chip' + (m === atual ? " on" : "") + '" data-favpick="' + alvo + ":" + esc(m) + '">' + esc(primeiroNome(e.nome) + " " + (e.nome.split(" ").slice(-1)[0] || "")) + "</button>"; }).join("") + "</div></div>";
+}
 
 function confirmar(titulo, html, txtOk, cb) {
   var box = document.createElement("div");
@@ -600,6 +633,7 @@ function renderRemanejar() {
   $("remPessoa").classList.toggle("hidden", r.modo !== "pessoa");
   if (r.modo === "equipe") {
     var enc = S.porMat[r.enc];
+    $("remFavs").innerHTML = chipsFavs("rem", r.enc);
     $("remEncBtn").innerHTML = enc ? "<span>👷 " + esc(enc.nome) + "</span><span>▾</span>" : '<span class="ph">Escolher encarregado…</span><span>▾</span>';
     var eq = enc ? equipeDe(enc.mat) : [];
     if (enc) {
@@ -686,6 +720,7 @@ function renderTurno() {
   var lista = [];
   if (t.modo === "equipe") {
     var enc = S.porMat[t.enc];
+    $("turFavs").innerHTML = chipsFavs("tur", t.enc);
     $("turEncBtn").innerHTML = enc ? "<span>👷 " + esc(enc.nome) + "</span><span>▾</span>" : '<span class="ph">Escolher encarregado…</span><span>▾</span>';
     if (enc) lista = [enc].concat(equipeDe(enc.mat));
   } else lista = t.avulsos.map(function (m) { return S.porMat[m]; }).filter(Boolean);
@@ -715,8 +750,9 @@ function renderEquipes() {
   $("segRota").innerHTML = '<button data-v="rota" class="' + (e.rota === "rota" ? "on" : "") + '">⭐ Minha rota (' + nFav + ')</button><button data-v="todos" class="' + (e.rota === "todos" ? "on" : "") + '">🌐 Todos (' + S.encs.length + ")</button>";
   if (e.rota === "rota") {
     $("eqEncBtn").classList.add("hidden");
+    $("eqFavs").innerHTML = '<button class="btn btn-outline" data-favedit="1" style="margin-bottom:8px">✏️ Escolher meus encarregados</button>';
     var meus = S.encs.filter(function (x) { return favs[x.mat]; });
-    $("eqResumo").innerHTML = meus.length ? "Toque num encarregado para ver a equipe. Use a ⭐ para tirar ou pôr na sua rota." : "Você ainda não tem encarregados na sua rota. Em <b>Todos</b>, abra um encarregado e toque na ⭐.";
+    $("eqResumo").innerHTML = meus.length ? "Toque num encarregado para ver a equipe." : "Você ainda não escolheu seus encarregados. Toque em <b>Escolher meus encarregados</b> e marque os que você acompanha.";
     $("eqLista").innerHTML = meus.map(function (x) {
       var eq = equipeDe(x.mat);
       return '<div class="person" data-abrir="' + esc(x.mat) + '" style="cursor:pointer"><div class="grow"><div class="nm">⭐ ' + esc(x.nome) + '</div><div class="sub">' + eq.length + " pessoa(s) · " + badgeTurno(x.turno) + badgeCc(x.cc) + "</div></div><span>›</span></div>";
@@ -724,6 +760,7 @@ function renderEquipes() {
     return;
   }
   $("eqEncBtn").classList.remove("hidden");
+  $("eqFavs").innerHTML = chipsFavs("eq", e.enc);
   var enc = S.porMat[e.enc];
   $("eqEncBtn").innerHTML = enc ? "<span>👷 " + esc(enc.nome) + "</span><span>▾</span>" : '<span class="ph">Escolher encarregado…</span><span>▾</span>';
   if (!enc) { $("eqResumo").textContent = S.encs.length + " encarregados no PDE."; $("eqLista").innerHTML = ""; return; }
@@ -1051,6 +1088,16 @@ function ligarEventos() {
   $("histAtualizar").onclick = carregarHistorico;
   $("histFiltro").onchange = renderHistorico;
   $("histBusca").addEventListener("input", renderHistorico);
+
+  // Favoritos (em qualquer aba)
+  document.addEventListener("click", function (e) {
+    if (e.target.closest("[data-favedit]")) { escolherFavoritos(); return; }
+    var c = e.target.closest("[data-favpick]"); if (!c) return;
+    var p = c.getAttribute("data-favpick").split(":"), m = p[1];
+    if (p[0] === "rem") escolherEncRem(m);
+    else if (p[0] === "tur") { S.tur.enc = m; S.tur.marc = {}; renderTurno(); }
+    else if (p[0] === "eq") { S.eq.enc = m; renderEquipes(); }
+  });
 
   // Rede e atualização
   function rede() {
