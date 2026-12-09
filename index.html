@@ -115,6 +115,14 @@
   .diff { font-size: 12px; color: #92400e; margin-top: 3px; }
   .star { background: none; border: none; font-size: 20px; cursor: pointer; padding: 0 4px; }
   .sep { height: 1px; background: var(--border); margin: 12px 0; }
+  .rdc-res { display: flex; gap: 8px; margin-top: 10px; }
+  .rdc-res div { flex: 1; border-radius: 11px; padding: 9px 10px; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); background: #f8fafc; border: 1px solid var(--border); }
+  .rdc-res b { display: block; font-size: 22px; color: var(--navy); }
+  .rdc-res .ok b { color: var(--green); } .rdc-res .pe b { color: var(--red); }
+  .rdci { display: flex; align-items: center; gap: 10px; background: #fff; border: 1px solid var(--border); border-left: 4px solid var(--red); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+  .rdci.ok { border-left-color: var(--green); }
+  .rdci .ico { font-size: 22px; } .rdci .nm { flex: 1; min-width: 0; } .rdci .nm b { display: block; font-size: 13.5px; } .rdci .nm span { font-size: 11.5px; color: var(--muted); }
+  .rdci .st { text-align: right; font-size: 12px; font-weight: 800; white-space: nowrap; } .rdci.ok .st { color: var(--green); } .rdci .st { color: var(--red); } .rdci .st small { display: block; font-weight: 600; color: var(--muted); }
   .favbox { background: #fffbeb; border: 1px solid #fde68a; border-radius: 11px; padding: 9px 10px; margin-bottom: 10px; }
   .favbox .chip { padding: 6px 10px; font-size: 12.5px; }
   .link { color: var(--blue); font-weight: 700; cursor: pointer; text-decoration: underline; background: none; border: none; font-size: 12.5px; padding: 0; }
@@ -253,6 +261,17 @@
       <div id="eqLista"></div>
     </section>
 
+    <!-- ===== RDC DO DIA (só favoritos) ===== -->
+    <section id="aba-rdc" class="aba hidden">
+      <div class="card">
+        <div class="card-title">📨 RDC do dia — meus encarregados <button class="btn btn-outline btn-sm" id="rdcAtualizar">⟳ Atualizar</button></div>
+        <div class="row"><select id="rdcData"></select></div>
+        <div id="rdcResumo"></div>
+        <div class="muted" id="rdcInfo" style="margin-top:8px"></div>
+      </div>
+      <div id="rdcLista"></div>
+    </section>
+
     <!-- ===== AUDITORIA ===== -->
     <section id="aba-auditoria" class="aba hidden">
       <div class="card">
@@ -291,6 +310,7 @@
     <button data-aba="remanejar" class="on"><span class="ic">🔄</span>Remanejar</button>
     <button data-aba="turno"><span class="ic">🕒</span>Turno</button>
     <button data-aba="equipes"><span class="ic">📋</span>Equipes</button>
+    <button data-aba="rdc"><span class="ic">📨</span>RDC</button>
     <button data-aba="auditoria"><span class="ic">✅</span>Auditoria</button>
     <button data-aba="historico"><span class="ic">📜</span>Histórico</button>
   </nav>
@@ -302,7 +322,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.1.1";
+var APP_VERSAO = "1.2.0";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -319,7 +339,8 @@ var S = {
   tur: { modo: "equipe", enc: "", marc: {}, avulsos: [], novo: "" },
   eq: { enc: "", rota: "rota" },
   aud: { turno: "auto", res: null },
-  hist: { itens: [], carregado: false }
+  hist: { itens: [], carregado: false },
+  rdc: { data: "", res: null, carregando: false, chave: "" }
 };
 var LS = {
   get: function (k, d) { try { var v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
@@ -955,6 +976,46 @@ function renderHistorico() {
   }).join("") : '<div class="card empty">Nenhuma movimentação encontrada.</div>';
 }
 
+
+// ============================================================================
+// RDC DO DIA (só os encarregados favoritos)
+// ============================================================================
+function brData(iso) { var p = String(iso || "").split("-"); return p.length === 3 ? p[2] + "/" + p[1] + "/" + p[0] : iso; }
+function diaSemana(iso) { var d = new Date(iso + "T12:00:00"); return ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][d.getDay()] || ""; }
+function carregarRdc() {
+  var favs = listaFavs();
+  if (!favs.length) { renderRdc(); return; }
+  S.rdc.carregando = true; renderRdc();
+  api({ ap: "rdc_dia", token: S.token, data: S.rdc.data, favs: favs }, 60000).then(function (r) {
+    S.rdc.carregando = false;
+    if (!r.ok) throw new Error(r.erro || "Não consegui buscar os RDCs.");
+    S.rdc.res = r; S.rdc.data = r.data; S.rdc.chave = favs.join(",");
+    renderRdc();
+  }).catch(function (e) { S.rdc.carregando = false; S.rdc.res = null; $("rdcLista").innerHTML = '<div class="card empty">⚠️ ' + esc(e.message) + '<br><br><button class="btn btn-outline btn-sm" onclick="carregarRdc()">Tentar de novo</button></div>'; });
+}
+function renderRdc() {
+  var favs = listaFavs();
+  if (!favs.length) {
+    $("rdcData").parentNode.classList.add("hidden"); $("rdcResumo").innerHTML = ""; $("rdcInfo").textContent = "";
+    $("rdcLista").innerHTML = '<div class="card empty">⭐ Esta aba mostra só os seus encarregados favoritos.<br><br><button class="btn btn-primary" data-favedit="1">Escolher meus encarregados</button></div>';
+    return;
+  }
+  $("rdcData").parentNode.classList.remove("hidden");
+  if (S.rdc.carregando) { $("rdcLista").innerHTML = '<div class="card empty">⏳ Buscando os RDCs…</div>'; return; }
+  if (!S.rdc.res || S.rdc.chave !== favs.join(",")) { carregarRdc(); return; }
+  var r = S.rdc.res;
+  $("rdcData").innerHTML = (r.datas || [r.data]).map(function (d) { return '<option value="' + esc(d) + '"' + (d === r.data ? " selected" : "") + ">" + (d === r.hoje ? "Hoje · " : "") + diaSemana(d) + " " + brData(d) + "</option>"; }).join("");
+  var it = r.itens || [], ok = it.filter(function (x) { return x.entregou; }), pe = it.filter(function (x) { return !x.entregou; });
+  $("rdcResumo").innerHTML = '<div class="rdc-res"><div class="ok"><b>' + ok.length + '</b>entregaram</div><div class="pe"><b>' + pe.length + '</b>pendentes</div><div><b>' + it.length + "</b>favoritos</div></div>";
+  $("rdcInfo").innerHTML = "Atualizado às " + esc(String(r.gerado_em || "").slice(11, 16)) + ' · <button class="link" data-favedit="1">editar favoritos</button>';
+  function linha(x) {
+    var sub = [x.equipe ? x.equipe + " na equipe" : "", x.turno || ""].filter(Boolean).join(" · ");
+    return '<div class="rdci' + (x.entregou ? " ok" : "") + '"><div class="ico">' + (x.entregou ? "✅" : "⏳") + '</div><div class="nm"><b>' + esc(x.nome) + "</b><span>" + esc(sub) + "</span></div>" +
+      '<div class="st">' + (x.entregou ? "Entregou" + (x.hora ? " " + esc(x.hora) : "") + "<small>👷 " + esc(x.presente) + "/" + esc(x.previsto) + (x.envios > 1 ? " · " + x.envios + " envios" : "") + "</small>" : "Pendente<small>sem RDC</small>") + "</div></div>";
+  }
+  $("rdcLista").innerHTML = (pe.length ? '<div class="muted" style="margin:4px 2px 6px;font-weight:700">⏳ Pendentes (' + pe.length + ")</div>" + pe.map(linha).join("") : "") +
+    (ok.length ? '<div class="muted" style="margin:10px 2px 6px;font-weight:700">✅ Entregaram (' + ok.length + ")</div>" + ok.map(linha).join("") : "");
+}
 // ============================================================================
 // NAVEGAÇÃO
 // ============================================================================
@@ -973,6 +1034,7 @@ function renderAba() {
   else if (S.aba === "equipes") renderEquipes();
   else if (S.aba === "auditoria") { if (!$("audCc").options.length) { preencherCc($("audCc"), "", false); $("audCc").insertAdjacentHTML("afterbegin", '<option value="" selected>(Automático: C.C da equipe no PDE)</option>'); } renderAuditoria(); }
   else if (S.aba === "historico") renderHistorico();
+  else if (S.aba === "rdc") renderRdc();
 }
 
 // ============================================================================
@@ -1086,6 +1148,8 @@ function ligarEventos() {
 
   // Histórico
   $("histAtualizar").onclick = carregarHistorico;
+  $("rdcAtualizar").onclick = function () { S.rdc.res = null; carregarRdc(); };
+  $("rdcData").onchange = function () { S.rdc.data = this.value; S.rdc.res = null; carregarRdc(); };
   $("histFiltro").onchange = renderHistorico;
   $("histBusca").addEventListener("input", renderHistorico);
 
