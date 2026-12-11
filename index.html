@@ -115,6 +115,19 @@
   .diff { font-size: 12px; color: #92400e; margin-top: 3px; }
   .star { background: none; border: none; font-size: 20px; cursor: pointer; padding: 0 4px; }
   .sep { height: 1px; background: var(--border); margin: 12px 0; }
+  .esc-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; font-size: 13px; cursor: pointer; }
+  .esc-row input { width: 18px; height: 18px; vertical-align: -3px; margin-right: 4px; }
+  .esc-off { background: #f8fafc; color: #64748b; cursor: default; }
+  .esc-nome { font-weight: 700; color: var(--navy); }
+  .esc-off .esc-nome { color: #64748b; }
+  .esc-sub { font-size: 11px; font-weight: 500; color: #64748b; }
+  .esc-nota { font-size: 10.5px; color: #64748b; text-align: right; max-width: 45%; }
+  .esc-motivos { display: flex; flex-direction: column; align-items: flex-end; gap: 3px; }
+  .esc-chip { display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 8px; white-space: nowrap; }
+  .esc-chip b, .esc-alerta b { font-weight: 900; }
+  .esc-chip-red { background: #fee2e2; color: #991b1b; }
+  .esc-lbl { font-size: 12.5px; font-weight: 800; color: var(--navy); margin: 10px 0 6px; }
+  .esc-alerta { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 9px; padding: 6px 9px; font-size: 12px; margin-top: 4px; }
   .rdc-res { display: flex; gap: 8px; margin-top: 10px; }
   .rdc-res div { flex: 1; border-radius: 11px; padding: 9px 10px; text-align: center; font-size: 11.5px; font-weight: 700; color: var(--muted); background: #f8fafc; border: 1px solid var(--border); }
   .rdc-res b { display: block; font-size: 22px; color: var(--navy); }
@@ -272,6 +285,20 @@
       <div id="rdcLista"></div>
     </section>
 
+    <!-- ===== ESCALA SÁBADO / DOMINGO / FERIADO (só favoritos) ===== -->
+    <section id="aba-escala" class="aba hidden">
+      <div class="card" id="escTopo">
+        <div class="card-title">📅 Escala — meus encarregados <button class="btn btn-outline btn-sm" id="escAtualizar">⟳ Atualizar</button></div>
+        <div class="row"><select id="escData"></select></div>
+        <div id="escResumo"></div>
+      </div>
+      <div id="escLista"></div>
+      <div id="escRodape" class="hidden" style="margin-bottom:12px">
+        <button class="btn btn-primary" id="escExportar">⬇️ Exportar para Excel</button>
+        <div class="muted" style="margin-top:6px;text-align:center">Gera a escala do dia escolhido: encarregado primeiro e embaixo a equipe dele.</div>
+      </div>
+    </section>
+
     <!-- ===== AUDITORIA ===== -->
     <section id="aba-auditoria" class="aba hidden">
       <div class="card">
@@ -311,6 +338,7 @@
     <button data-aba="turno"><span class="ic">🕒</span>Turno</button>
     <button data-aba="equipes"><span class="ic">📋</span>Equipes</button>
     <button data-aba="rdc"><span class="ic">📨</span>RDC</button>
+    <button data-aba="escala"><span class="ic">📅</span>Escala</button>
     <button data-aba="auditoria"><span class="ic">✅</span>Auditoria</button>
     <button data-aba="historico"><span class="ic">📜</span>Histórico</button>
   </nav>
@@ -322,7 +350,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.2.0";
+var APP_VERSAO = "1.3.0";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1016,6 +1044,220 @@ function renderRdc() {
   $("rdcLista").innerHTML = (pe.length ? '<div class="muted" style="margin:4px 2px 6px;font-weight:700">⏳ Pendentes (' + pe.length + ")</div>" + pe.map(linha).join("") : "") +
     (ok.length ? '<div class="muted" style="margin:10px 2px 6px;font-weight:700">✅ Entregaram (' + ok.length + ")</div>" + ok.map(linha).join("") : "");
 }
+// ---------------- ESCALA DE SÁBADO, DOMINGO E FERIADO (regras comuns) ----------------
+const ESC_SEM = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+function escDow(iso) { const p = String(iso).split("-"); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])).getUTCDay(); }
+function escRotDia(iso) { return ESC_SEM[escDow(iso)] + " " + String(iso).slice(8, 10) + "/" + String(iso).slice(5, 7); }
+function escNorm(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\s+/g, " ").trim().toUpperCase(); }
+function escEsc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+function escMat(s) { return String(s || "").replace(/\.0$/, "").replace(/\D/g, ""); }
+async function escInflar(b64) {
+  const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+  const st = new Blob([bin]).stream().pipeThrough(new DecompressionStream("deflate"));
+  return JSON.parse(await new Response(st).text());
+}
+// Junta as ausências da semana: robô do STATUS (por matrícula) + chamada do RDC (por nome)
+async function escPrepararAus(info) {
+  const porMat = {}, porNome = {};
+  for (const d of (info.aus_robo || [])) {
+    if (!d.payload) continue;
+    try {
+      const j = await escInflar(d.payload);
+      (j.detalhes || []).forEach(x => {
+        const m = escMat(x.MATRICULA), t = escNorm(x.CATEGORIA || x.STATUS_DIA);
+        if (m && t) (porMat[m] = porMat[m] || []).push({ data: d.data, tipo: t });
+      });
+    } catch (e) {}
+  }
+  (info.aus_rdc || []).forEach(x => {
+    (porNome[x.nome] = porNome[x.nome] || []).push({ data: x.data, tipo: x.tipo === "FALTA" ? "AUSENTE" : x.tipo });
+  });
+  return { porMat, porNome };
+}
+// Diz se a pessoa pode ser escalada no dia info.data (motivos com o dia da semana em negrito)
+function escAvaliar(info, aus, p, matEnc) {
+  const ev = [].concat(aus.porMat[escMat(p.mat)] || [], aus.porNome[escNorm(p.nome)] || [])
+    .filter(e => (info.semana || []).indexOf(e.data) >= 0)
+    .sort((a, b) => a.data < b.data ? -1 : 1);
+  const bloq = [], vistos = {};
+  let folga = false;
+  const add = t => { if (!vistos[t]) { vistos[t] = 1; bloq.push(t); } };
+  if (escNorm(p.status).indexOf("AFASTAD") >= 0) add("afastado no PDE");
+  ev.forEach(e => {
+    const t = e.tipo, dia = "<b>" + escRotDia(e.data) + "</b>";
+    if (t.indexOf("ATESTADO") >= 0) add("atestado " + dia);
+    else if (t.indexOf("AFASTAD") >= 0 || t.indexOf("INSS") >= 0) add("afastado " + dia);
+    else if (t.indexOf("AUSENT") >= 0 || t.indexOf("FALTA") >= 0) add("falta " + dia);
+    else if (t.indexOf("FOLGA") >= 0 || t.indexOf("FERIAS") >= 0) folga = true;
+  });
+  const esc = info.escala || [], mat = escMat(p.mat);
+  const outroEnc = esc.find(r => r.data === info.data && escMat(r.mat) === mat && escMat(r.mat_enc) !== escMat(matEnc));
+  if (outroEnc) add("já está na escala de " + escEsc(outroEnc.enc));
+  let nota = "";
+  if (info.outro) {
+    if (folga) nota = "teve folga na semana: pode sábado e domingo";
+    else if (esc.find(r => r.data === info.outro && escMat(r.mat) === mat)) add("trabalhou a semana toda e já está escalado <b>" + escRotDia(info.outro) + "</b>");
+    else nota = "trabalhou a semana toda: só sábado ou domingo";
+  }
+  return { apto: bloq.length === 0, motivos: bloq, nota: nota, folga: folga };
+}
+// ============================================================================
+// ESCALA DE SÁBADO, DOMINGO E FERIADO (só os encarregados favoritos)
+// ============================================================================
+S.esc = { data: "", info: null, aus: null, carregando: false, chave: "", aberto: "", sel: {} };
+function carregarEscala() {
+  var favs = listaFavs();
+  if (!favs.length) { renderEscala(); return; }
+  S.esc.carregando = true; renderEscala();
+  api({ ap: "escala", token: S.token, data: S.esc.data, favs: favs }, 60000).then(function (r) {
+    if (!r.ok) throw new Error(r.erro || "Não consegui buscar a escala.");
+    return escPrepararAus(r).then(function (aus) {
+      S.esc.carregando = false;
+      S.esc.info = r; S.esc.aus = aus; S.esc.data = r.data; S.esc.chave = favs.join(",");
+      S.esc.sel = {};
+      renderEscala();
+    });
+  }).catch(function (e) { S.esc.carregando = false; S.esc.info = null; $("escLista").innerHTML = '<div class="card empty">⚠️ ' + esc(e.message) + '<br><br><button class="btn btn-outline btn-sm" onclick="carregarEscala()">Tentar de novo</button></div>'; });
+}
+// escala gravada de um encarregado no dia ({} = não enviou; vazio = mandou "equipe não trabalha")
+function escDoEnc(info, matEnc) {
+  var rows = (info.escala || []).filter(function (r) { return r.data === info.data && escMat(r.mat_enc) === escMat(matEnc); });
+  return { enviou: rows.length > 0, mats: rows.filter(function (r) { return escMat(r.mat); }), por: rows.length ? rows[0].por : "", em: rows.length ? rows[0].em : "" };
+}
+function renderEscala() {
+  var favs = listaFavs();
+  if (!favs.length) {
+    $("escTopo").classList.add("hidden");
+    $("escLista").innerHTML = '<div class="card empty">⭐ Esta aba mostra só os seus encarregados favoritos.<br><br><button class="btn btn-primary" data-favedit="1">Escolher meus encarregados</button></div>';
+    $("escRodape").classList.add("hidden");
+    return;
+  }
+  $("escTopo").classList.remove("hidden");
+  if (S.esc.carregando) { $("escLista").innerHTML = '<div class="card empty">⏳ Buscando a escala…</div>'; return; }
+  if (!S.esc.info || S.esc.chave !== favs.join(",")) { carregarEscala(); return; }
+  var info = S.esc.info;
+  $("escData").innerHTML = (info.dias || []).map(function (d) {
+    return '<option value="' + esc(d.data) + '"' + (d.data === info.data ? " selected" : "") + ">" + escRotDia(d.data) + (d.feriado ? " · " + esc(d.feriado) : "") + "</option>";
+  }).join("");
+  if (!info.data) { $("escResumo").innerHTML = ""; $("escLista").innerHTML = '<div class="card empty">Nenhum sábado, domingo ou feriado nos próximos dias.</div>'; $("escRodape").classList.add("hidden"); return; }
+  var encs = info.encs || [], env = 0, pend = 0, pessoas = 0, inaptos = 0;
+  var html = encs.map(function (e) {
+    var g = escDoEnc(info, e.mat), aberto = S.esc.aberto === e.mat;
+    if (g.enviou) env++; else pend++;
+    pessoas += g.mats.length;
+    var porMat = {}; (e.equipe || []).forEach(function (p) { porMat[escMat(p.mat)] = p; });
+    var problemas = g.mats.map(function (r) {
+      var p = porMat[escMat(r.mat)] || { mat: r.mat, nome: r.nome, funcao: r.funcao, status: "" };
+      var av = escAvaliar(info, S.esc.aus, p, e.mat);
+      return av.apto ? null : { nome: r.nome, motivos: av.motivos };
+    }).filter(Boolean);
+    inaptos += problemas.length;
+    var st = g.enviou ? '<span class="pill" style="background:#dcfce7;color:#166534">enviou</span>' : '<span class="pill" style="background:#fee2e2;color:#991b1b">pendente</span>';
+    var sub = g.enviou ? (g.mats.length ? g.mats.length + " escalado" + (g.mats.length > 1 ? "s" : "") : "equipe não trabalha") + (g.por && g.por.indexOf("APONTADOR") === 0 ? " · pelo apontador" : "") : (e.equipe || []).length + " na equipe · ainda não mandou";
+    var h = '<div class="card" style="padding:10px 12px">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer" data-escabrir="' + esc(e.mat) + '">' +
+      '<div><b style="color:var(--navy)">' + esc(e.nome) + '</b><div class="muted" style="font-size:12px">' + esc(sub) + "</div></div>" +
+      '<div style="display:flex;gap:6px;align-items:center">' + st + '<span class="muted">' + (aberto ? "▲" : "▼") + "</span></div></div>";
+    if (problemas.length) {
+      h += '<div style="margin-top:6px">' + problemas.map(function (x) {
+        return '<div class="esc-alerta">⚠️ <b>' + esc(x.nome) + "</b> ficou inapto depois da escala: " + x.motivos.join(", ") + "</div>";
+      }).join("") + "</div>";
+    }
+    if (aberto) h += editorEscala(info, e, g);
+    return h + "</div>";
+  }).join("");
+  $("escResumo").innerHTML = '<div class="rdc-res"><div class="ok"><b>' + env + '</b>enviaram</div><div class="pe"><b>' + pend + '</b>pendentes</div><div><b>' + pessoas + "</b>escalados</div></div>" +
+    '<div class="muted" style="margin-top:8px">Prazo dos encarregados: <b>' + esc(info.prazo_txt) + "</b>" + (info.aberto ? "" : " (fechado — só você pode mudar agora)") + (inaptos ? ' · <b style="color:#b91c1c">' + inaptos + " inapto(s) depois</b>" : "") + "</div>";
+  $("escLista").innerHTML = html || '<div class="card empty">Nenhum dos seus encarregados tem equipe no PDE.</div>';
+  $("escRodape").classList.remove("hidden");
+}
+function editorEscala(info, e, g) {
+  if (!S.esc.sel[e.mat]) { S.esc.sel[e.mat] = {}; g.mats.forEach(function (r) { S.esc.sel[e.mat][escMat(r.mat)] = 1; }); }
+  var sel = S.esc.sel[e.mat];
+  var av = (e.equipe || []).map(function (p) { return { p: p, r: escAvaliar(info, S.esc.aus, p, e.mat) }; });
+  var aptos = av.filter(function (x) { return x.r.apto; }), bloq = av.filter(function (x) { return !x.r.apto; });
+  var h = '<div style="border-top:1px solid var(--border);margin-top:10px;padding-top:8px">';
+  h += '<div class="esc-lbl">✅ Podem ser escalados (' + aptos.length + ")</div>";
+  h += aptos.map(function (x) {
+    var m = escMat(x.p.mat);
+    return '<label class="esc-row"><span class="esc-nome"><input type="checkbox" data-escmarca="' + esc(e.mat) + ":" + m + '"' + (sel[m] ? " checked" : "") + "> " + esc(x.p.nome) +
+      '<br><span class="esc-sub">' + esc(x.p.funcao) + '</span></span><span class="esc-nota">' + esc(x.r.nota) + "</span></label>";
+  }).join("") || '<div class="muted">Ninguém liberado.</div>';
+  if (bloq.length) {
+    h += '<div class="esc-lbl">🔒 Não podem (' + bloq.length + ")</div>";
+    h += bloq.map(function (x) {
+      var m = escMat(x.p.mat), marcado = sel[m];
+      return '<div class="esc-row esc-off"><span class="esc-nome">' + (marcado ? '<input type="checkbox" checked data-escmarca="' + esc(e.mat) + ":" + m + '"> ' : "") + esc(x.p.nome) + '<br><span class="esc-sub">' + esc(x.p.funcao) +
+        '</span></span><span class="esc-motivos">' + x.r.motivos.map(function (t) { return '<span class="esc-chip esc-chip-red">' + t + "</span>"; }).join("") + "</span></div>";
+    }).join("");
+  }
+  var n = Object.keys(sel).length;
+  h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="muted">' + n + (n === 1 ? " escalado" : " escalados") +
+    '</span><button class="btn btn-primary btn-sm" data-escsalvar="' + esc(e.mat) + '">💾 Salvar escala</button></div></div>';
+  return h;
+}
+function salvarEscalaEnc(matEnc) {
+  var info = S.esc.info, e = (info.encs || []).filter(function (x) { return x.mat === matEnc; })[0];
+  if (!e) return;
+  var sel = S.esc.sel[matEnc] || {}, porMat = {};
+  (e.equipe || []).forEach(function (p) { porMat[escMat(p.mat)] = p; });
+  var g = escDoEnc(info, matEnc);
+  g.mats.forEach(function (r) { if (!porMat[escMat(r.mat)]) porMat[escMat(r.mat)] = { mat: r.mat, nome: r.nome, funcao: r.funcao }; });
+  var itens = Object.keys(sel).map(function (m) { var p = porMat[m] || { mat: m }; return { mat: m, nome: p.nome || "", funcao: p.funcao || "" }; });
+  var bt = document.querySelector('[data-escsalvar="' + matEnc + '"]');
+  if (bt) { bt.disabled = true; bt.innerHTML = '<span class="spinner"></span> Salvando…'; }
+  api({ ap: "escala_salvar", token: S.token, data: info.data, mat_enc: matEnc, itens: itens }).then(function (r) {
+    if (!r.ok) throw new Error(r.erro || "Não gravou.");
+    var msg = "Escala de " + e.nome.split(" ")[0] + " salva: " + r.gravados + (r.gravados === 1 ? " pessoa." : " pessoas.");
+    if (r.recusados && r.recusados.length) msg += " Não entraram: " + r.recusados.map(function (x) { return x.nome + " (" + x.erro + ")"; }).join("; ");
+    toast(msg, r.recusados && r.recusados.length ? "err" : "ok", 6000);
+    S.esc.aberto = ""; delete S.esc.sel[matEnc]; S.esc.info = null; carregarEscala();
+  }).catch(function (er) { toast(er.message, "err"); if (bt) { bt.disabled = false; bt.textContent = "💾 Salvar escala"; } });
+}
+// Excel: matricula | nome | função | data — encarregado primeiro, depois a equipe dele
+function exportarEscala() {
+  var info = S.esc.info;
+  if (!info || !info.data) return;
+  var dataBr = brData(info.data), linhas = [["matricula", "nome", "função", "data"]], pend = [];
+  (info.encs || []).forEach(function (e) {
+    var g = escDoEnc(info, e.mat);
+    if (!g.enviou) { pend.push(e.nome); return; }
+    if (!g.mats.length) return;
+    linhas.push([e.mat, e.nome, e.funcao || "ENCARREGADO", dataBr]);
+    g.mats.slice().sort(function (a, b) { return a.nome < b.nome ? -1 : 1; }).forEach(function (r) { linhas.push([escMat(r.mat), r.nome, r.funcao, dataBr]); });
+  });
+  if (linhas.length === 1) { toast("Nenhuma escala enviada para " + escRotDia(info.data) + " ainda.", "err"); return; }
+  function gerar() {
+    var ws = XLSX.utils.aoa_to_sheet(linhas);
+    ws["!cols"] = [{ wch: 12 }, { wch: 42 }, { wch: 30 }, { wch: 12 }];
+    var wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, "Escala " + info.data.slice(8, 10) + "-" + info.data.slice(5, 7));
+    XLSX.writeFile(wb, "Escala_" + info.data + ".xlsx");
+    toast("Excel gerado: " + (linhas.length - 1) + " linhas." + (pend.length ? " Atenção: " + pend.length + " encarregado(s) ainda não mandaram." : ""), pend.length ? "err" : "ok", 6000);
+  }
+  if (window.XLSX) return gerar();
+  toast("Preparando o Excel…", "", 2000);
+  var sc = document.createElement("script");
+  sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js";
+  sc.onload = gerar;
+  sc.onerror = function () { toast("Sem internet para gerar o Excel.", "err"); };
+  document.head.appendChild(sc);
+}
+document.addEventListener("click", function (ev) {
+  var a = ev.target.closest("[data-escabrir]");
+  if (a) { var m = a.getAttribute("data-escabrir"); S.esc.aberto = S.esc.aberto === m ? "" : m; renderEscala(); return; }
+  var s = ev.target.closest("[data-escsalvar]");
+  if (s) { salvarEscalaEnc(s.getAttribute("data-escsalvar")); return; }
+});
+document.addEventListener("change", function (ev) {
+  var c = ev.target.closest("[data-escmarca]");
+  if (!c) return;
+  var p = c.getAttribute("data-escmarca").split(":"), sel = S.esc.sel[p[0]] = S.esc.sel[p[0]] || {};
+  if (c.checked) sel[p[1]] = 1; else delete sel[p[1]];
+  var lbl = c.closest(".card") && c.closest(".card").querySelector(".muted:last-of-type");
+  renderEscala();
+});
+
 // ============================================================================
 // NAVEGAÇÃO
 // ============================================================================
@@ -1035,6 +1277,7 @@ function renderAba() {
   else if (S.aba === "auditoria") { if (!$("audCc").options.length) { preencherCc($("audCc"), "", false); $("audCc").insertAdjacentHTML("afterbegin", '<option value="" selected>(Automático: C.C da equipe no PDE)</option>'); } renderAuditoria(); }
   else if (S.aba === "historico") renderHistorico();
   else if (S.aba === "rdc") renderRdc();
+  else if (S.aba === "escala") renderEscala();
 }
 
 // ============================================================================
@@ -1150,6 +1393,9 @@ function ligarEventos() {
   $("histAtualizar").onclick = carregarHistorico;
   $("rdcAtualizar").onclick = function () { S.rdc.res = null; carregarRdc(); };
   $("rdcData").onchange = function () { S.rdc.data = this.value; S.rdc.res = null; carregarRdc(); };
+  $("escAtualizar").onclick = function () { S.esc.info = null; S.esc.sel = {}; carregarEscala(); };
+  $("escData").onchange = function () { S.esc.data = this.value; S.esc.info = null; S.esc.sel = {}; S.esc.aberto = ""; carregarEscala(); };
+  $("escExportar").onclick = exportarEscala;
   $("histFiltro").onchange = renderHistorico;
   $("histBusca").addEventListener("input", renderHistorico);
 
