@@ -126,6 +126,10 @@
   .esc-chip { display: inline-block; font-size: 11px; padding: 3px 8px; border-radius: 8px; white-space: nowrap; }
   .esc-chip b, .esc-alerta b { font-weight: 900; }
   .esc-chip-red { background: #fee2e2; color: #991b1b; }
+  .esc-turno { font-size: 11px; padding: 3px 4px; border: 1px solid #93c5fd; border-radius: 8px; background: #eff6ff; color: #1e3a8a; font-weight: 700; margin-top: 4px; }
+  .esc-turno-geral { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; font-size: 12.5px; font-weight: 700; color: #1e3a8a; }
+  .esc-turno-geral .esc-turno { font-size: 13px; padding: 6px 8px; margin-top: 0; }
+  .esc-nota { display: flex; flex-direction: column; align-items: flex-end; }
   .esc-lbl { font-size: 12.5px; font-weight: 800; color: var(--navy); margin: 10px 0 6px; }
   .esc-alerta { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 9px; padding: 6px 9px; font-size: 12px; margin-top: 4px; }
   .rdc-res { display: flex; gap: 8px; margin-top: 10px; }
@@ -350,7 +354,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.3.0";
+var APP_VERSAO = "1.3.1";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1101,10 +1105,32 @@ function escAvaliar(info, aus, p, matEnc) {
   }
   return { apto: bloq.length === 0, motivos: bloq, nota: nota, folga: folga };
 }
+const ESC_TURNOS = ["1º TURNO", "2º TURNO", "NOTURNO"];
+function escTurno(t) {
+  const s = escNorm(t);
+  if (s.indexOf("NOT") >= 0) return "NOTURNO";
+  if (s.indexOf("2") >= 0) return "2º TURNO";
+  return "1º TURNO";
+}
+function escTurnoMaisComum(lista) {
+  const c = {};
+  (lista || []).forEach(t => { if (t) c[t] = (c[t] || 0) + 1; });
+  let best = "1º TURNO", n = 0;
+  ESC_TURNOS.forEach(t => { if ((c[t] || 0) > n) { best = t; n = c[t]; } });
+  return best;
+}
+function escResumoTurnos(lista) {
+  const c = {};
+  (lista || []).forEach(t => { c[t] = (c[t] || 0) + 1; });
+  return ESC_TURNOS.filter(t => c[t]).map(t => c[t] + " no " + t.replace(" TURNO", "").replace("NOTURNO", "noturno")).join(", ");
+}
+function escSelTurnoHtml(valor, attrs) {
+  return '<select class="esc-turno" ' + attrs + ">" + ESC_TURNOS.map(t => '<option value="' + t + '"' + (t === valor ? " selected" : "") + ">" + t + "</option>").join("") + "</select>";
+}
 // ============================================================================
 // ESCALA DE SÁBADO, DOMINGO E FERIADO (só os encarregados favoritos)
 // ============================================================================
-S.esc = { data: "", info: null, aus: null, carregando: false, chave: "", aberto: "", sel: {} };
+S.esc = { data: "", info: null, aus: null, carregando: false, chave: "", aberto: "", sel: {}, turno: {} };
 function carregarEscala() {
   var favs = listaFavs();
   if (!favs.length) { renderEscala(); return; }
@@ -1172,16 +1198,23 @@ function renderEscala() {
   $("escRodape").classList.remove("hidden");
 }
 function editorEscala(info, e, g) {
-  if (!S.esc.sel[e.mat]) { S.esc.sel[e.mat] = {}; g.mats.forEach(function (r) { S.esc.sel[e.mat][escMat(r.mat)] = 1; }); }
-  var sel = S.esc.sel[e.mat];
+  S.esc.turno = S.esc.turno || {};
+  if (!S.esc.sel[e.mat]) {
+    S.esc.sel[e.mat] = {};
+    g.mats.forEach(function (r) { S.esc.sel[e.mat][escMat(r.mat)] = escTurno(r.turno); });
+    S.esc.turno[e.mat] = escTurnoMaisComum(Object.values(S.esc.sel[e.mat]));
+  }
+  var sel = S.esc.sel[e.mat], turnoG = S.esc.turno[e.mat] || "1º TURNO";
   var av = (e.equipe || []).map(function (p) { return { p: p, r: escAvaliar(info, S.esc.aus, p, e.mat) }; });
   var aptos = av.filter(function (x) { return x.r.apto; }), bloq = av.filter(function (x) { return !x.r.apto; });
   var h = '<div style="border-top:1px solid var(--border);margin-top:10px;padding-top:8px">';
+  h += '<div class="esc-turno-geral"><span>🕐 Turno da escala</span>' + escSelTurnoHtml(turnoG, 'data-escturnog="' + esc(e.mat) + '"') + "</div>";
   h += '<div class="esc-lbl">✅ Podem ser escalados (' + aptos.length + ")</div>";
   h += aptos.map(function (x) {
     var m = escMat(x.p.mat);
-    return '<label class="esc-row"><span class="esc-nome"><input type="checkbox" data-escmarca="' + esc(e.mat) + ":" + m + '"' + (sel[m] ? " checked" : "") + "> " + esc(x.p.nome) +
-      '<br><span class="esc-sub">' + esc(x.p.funcao) + '</span></span><span class="esc-nota">' + esc(x.r.nota) + "</span></label>";
+    return '<div class="esc-row"><label class="esc-nome"><input type="checkbox" data-escmarca="' + esc(e.mat) + ":" + m + '"' + (sel[m] ? " checked" : "") + "> " + esc(x.p.nome) +
+      '<br><span class="esc-sub">' + esc(x.p.funcao) + '</span></label><span class="esc-nota">' + esc(x.r.nota) +
+      (sel[m] ? escSelTurnoHtml(sel[m], 'data-escturno="' + esc(e.mat) + ":" + m + '"') : "") + "</span></div>";
   }).join("") || '<div class="muted">Ninguém liberado.</div>';
   if (bloq.length) {
     h += '<div class="esc-lbl">🔒 Não podem (' + bloq.length + ")</div>";
@@ -1191,8 +1224,8 @@ function editorEscala(info, e, g) {
         '</span></span><span class="esc-motivos">' + x.r.motivos.map(function (t) { return '<span class="esc-chip esc-chip-red">' + t + "</span>"; }).join("") + "</span></div>";
     }).join("");
   }
-  var n = Object.keys(sel).length;
-  h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="muted">' + n + (n === 1 ? " escalado" : " escalados") +
+  var n = Object.keys(sel).length, tur = escResumoTurnos(Object.values(sel));
+  h += '<div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><span class="muted">' + n + (n === 1 ? " escalado" : " escalados") + (tur ? " (" + tur + ")" : "") +
     '</span><button class="btn btn-primary btn-sm" data-escsalvar="' + esc(e.mat) + '">💾 Salvar escala</button></div></div>';
   return h;
 }
@@ -1203,7 +1236,7 @@ function salvarEscalaEnc(matEnc) {
   (e.equipe || []).forEach(function (p) { porMat[escMat(p.mat)] = p; });
   var g = escDoEnc(info, matEnc);
   g.mats.forEach(function (r) { if (!porMat[escMat(r.mat)]) porMat[escMat(r.mat)] = { mat: r.mat, nome: r.nome, funcao: r.funcao }; });
-  var itens = Object.keys(sel).map(function (m) { var p = porMat[m] || { mat: m }; return { mat: m, nome: p.nome || "", funcao: p.funcao || "" }; });
+  var itens = Object.keys(sel).map(function (m) { var p = porMat[m] || { mat: m }; return { mat: m, nome: p.nome || "", funcao: p.funcao || "", turno: sel[m] }; });
   var bt = document.querySelector('[data-escsalvar="' + matEnc + '"]');
   if (bt) { bt.disabled = true; bt.innerHTML = '<span class="spinner"></span> Salvando…'; }
   api({ ap: "escala_salvar", token: S.token, data: info.data, mat_enc: matEnc, itens: itens }).then(function (r) {
@@ -1218,18 +1251,21 @@ function salvarEscalaEnc(matEnc) {
 function exportarEscala() {
   var info = S.esc.info;
   if (!info || !info.data) return;
-  var dataBr = brData(info.data), linhas = [["matricula", "nome", "função", "data"]], pend = [];
+  var dataBr = brData(info.data), linhas = [["matricula", "nome", "função", "data", "turno"]], pend = [];
   (info.encs || []).forEach(function (e) {
     var g = escDoEnc(info, e.mat);
     if (!g.enviou) { pend.push(e.nome); return; }
     if (!g.mats.length) return;
-    linhas.push([e.mat, e.nome, e.funcao || "ENCARREGADO", dataBr]);
-    g.mats.slice().sort(function (a, b) { return a.nome < b.nome ? -1 : 1; }).forEach(function (r) { linhas.push([escMat(r.mat), r.nome, r.funcao, dataBr]); });
+    linhas.push([e.mat, e.nome, e.funcao || "ENCARREGADO", dataBr, escTurnoMaisComum(g.mats.map(function (r) { return escTurno(r.turno); }))]);
+    g.mats.slice().sort(function (a, b) {
+      var ta = ESC_TURNOS.indexOf(escTurno(a.turno)), tb = ESC_TURNOS.indexOf(escTurno(b.turno));
+      return ta !== tb ? ta - tb : (a.nome < b.nome ? -1 : 1);
+    }).forEach(function (r) { linhas.push([escMat(r.mat), r.nome, r.funcao, dataBr, escTurno(r.turno)]); });
   });
   if (linhas.length === 1) { toast("Nenhuma escala enviada para " + escRotDia(info.data) + " ainda.", "err"); return; }
   function gerar() {
     var ws = XLSX.utils.aoa_to_sheet(linhas);
-    ws["!cols"] = [{ wch: 12 }, { wch: 42 }, { wch: 30 }, { wch: 12 }];
+    ws["!cols"] = [{ wch: 12 }, { wch: 42 }, { wch: 30 }, { wch: 12 }, { wch: 11 }];
     var wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, ws, "Escala " + info.data.slice(8, 10) + "-" + info.data.slice(5, 7));
     XLSX.writeFile(wb, "Escala_" + info.data + ".xlsx");
@@ -1250,10 +1286,23 @@ document.addEventListener("click", function (ev) {
   if (s) { salvarEscalaEnc(s.getAttribute("data-escsalvar")); return; }
 });
 document.addEventListener("change", function (ev) {
+  var tg = ev.target.closest("[data-escturnog]");
+  if (tg) {
+    var me = tg.getAttribute("data-escturnog"), sg = S.esc.sel[me] = S.esc.sel[me] || {};
+    S.esc.turno = S.esc.turno || {}; S.esc.turno[me] = escTurno(tg.value);
+    Object.keys(sg).forEach(function (k) { sg[k] = S.esc.turno[me]; });
+    renderEscala(); return;
+  }
+  var tp = ev.target.closest("[data-escturno]");
+  if (tp) {
+    var q = tp.getAttribute("data-escturno").split(":"), st = S.esc.sel[q[0]] || {};
+    if (st[q[1]]) st[q[1]] = escTurno(tp.value);
+    renderEscala(); return;
+  }
   var c = ev.target.closest("[data-escmarca]");
   if (!c) return;
   var p = c.getAttribute("data-escmarca").split(":"), sel = S.esc.sel[p[0]] = S.esc.sel[p[0]] || {};
-  if (c.checked) sel[p[1]] = 1; else delete sel[p[1]];
+  if (c.checked) sel[p[1]] = (S.esc.turno && S.esc.turno[p[0]]) || "1º TURNO"; else delete sel[p[1]];
   var lbl = c.closest(".card") && c.closest(".card").querySelector(".muted:last-of-type");
   renderEscala();
 });
