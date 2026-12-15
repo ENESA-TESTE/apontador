@@ -36,6 +36,23 @@
   .av-item { padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 13px; cursor: pointer; }
   .av-item.av-novo { background: #eff6ff; }
   .av-item.av-forte { border-left: 4px solid #ef4444; }
+  #printComprov { display: none; }
+  .pdf-doc { font-family: "Segoe UI", Arial, sans-serif; color: #0f172a; padding: 14px 18px; background: #fff; }
+  .pdf-hdr { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid #1e3a8a; padding-bottom: 10px; margin-bottom: 12px; }
+  .pdf-tbl { width: 100%; border-collapse: collapse; margin-bottom: 10px; font-size: 12px; }
+  .pdf-tbl th, .pdf-tbl td { border: 1px solid #94a3b8; padding: 6px 8px; text-align: left; vertical-align: top; }
+  .pdf-tbl th { background: #e2e8f0; font-weight: 700; color: #0f172a; }
+  .pdf-kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 10px; }
+  .pdf-kpi { border: 1px solid #94a3b8; border-radius: 6px; padding: 6px; text-align: center; }
+  .pdf-sig-box { margin-top: 16px; border: 1px solid #94a3b8; border-radius: 8px; padding: 10px 14px; text-align: center; page-break-inside: avoid; }
+  .cp-pag { page-break-after: always; }
+  .cp-pag:last-child { page-break-after: auto; }
+  @media print {
+    body > *:not(#printComprov) { display: none !important; }
+    #printComprov { display: block !important; }
+    body { background: #fff !important; padding: 0 !important; margin: 0 !important; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
   .icon-btn { background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 10px;
     width: 38px; height: 38px; font-size: 17px; cursor: pointer; flex: none; }
   .pill { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
@@ -332,6 +349,23 @@
     </section>
 
     <!-- ===== HISTÓRICO ===== -->
+    <section id="aba-comprov" class="aba hidden">
+      <div class="card">
+        <div class="card-title">📄 Comprovantes de RDC</div>
+        <div class="row"><select id="cpEnc"></select></div>
+        <div class="grid2">
+          <div><div class="muted" style="font-size:12px;margin-bottom:3px">De</div><input type="date" id="cpDe"></div>
+          <div><div class="muted" style="font-size:12px;margin-bottom:3px">Até</div><input type="date" id="cpAte"></div>
+        </div>
+        <button class="btn btn-primary" id="cpBuscar" style="margin-top:10px">🔎 Buscar RDCs</button>
+      </div>
+      <div id="cpLista"></div>
+      <div id="cpRodape" class="hidden" style="margin-bottom:12px">
+        <button class="btn btn-primary" id="cpGerar">📄 Gerar comprovantes</button>
+        <div class="muted" style="font-size:12px;margin-top:6px">Abre a tela de impressão: escolha <b>Salvar como PDF</b>. Sai um comprovante por página.</div>
+      </div>
+    </section>
+
     <section id="aba-historico" class="aba hidden">
       <div class="card">
         <div class="row">
@@ -358,6 +392,7 @@
     <button data-aba="equipes"><span class="ic">📋</span>Equipes</button>
     <button data-aba="rdc"><span class="ic">📨</span>RDC</button>
     <button data-aba="escala"><span class="ic">📅</span>Escala</button>
+    <button data-aba="comprov" id="navComprov" class="hidden"><span class="ic">📄</span>Comprov.</button>
     <button data-aba="auditoria"><span class="ic">✅</span>Auditoria</button>
     <button data-aba="historico"><span class="ic">📜</span>Histórico</button>
   </nav>
@@ -365,11 +400,12 @@
 
 <div id="modais"></div>
 
+<div id="printComprov"></div>
 <script>
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.4.0";
+var APP_VERSAO = "1.5.0";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1464,6 +1500,7 @@ function montarAvisos(pares) {
 }
 
 function pintarSino() {
+  var nc = $("navComprov"); if (nc) nc.classList.toggle("hidden", !escGestor());
   var b = $("btnSino");
   if (!b) return;
   b.classList.toggle("hidden", !escGestor());
@@ -1504,6 +1541,124 @@ document.addEventListener("click", function (ev) {
 setInterval(function () { if (escGestor() && S.token) carregarAvisos(false); }, 10 * 60000);
 
 // ============================================================================
+// 📄 COMPROVANTES DE RDC (só login GESTOR): escolhe o encarregado e o período,
+// lista os RDCs da nuvem e gera os comprovantes (1 por página) para salvar em PDF.
+// ============================================================================
+S.cp = { enc: "", de: "", ate: "", res: null, carregando: false, sel: {} };
+var CP_OBRA = "ENESA · Contrato 125 Arauco (PB & RB)";
+
+function cpHoje() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
+function cpNum(v) { var n = parseFloat(String(v === undefined || v === null ? "" : v).replace(",", ".")); return isNaN(n) ? "0" : String(Math.round(n)); }
+function cpBr(iso) { iso = String(iso || ""); return iso.length >= 10 ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : iso; }
+
+function renderComprov() {
+  if (!escGestor()) { $("cpLista").innerHTML = '<div class="card empty">Esta tela é só para o login de gestor.</div>'; return; }
+  if (!$("cpEnc").options.length) {
+    $("cpEnc").innerHTML = '<option value="">Escolha o encarregado…</option>' + (S.encs || []).slice().sort(function (a, b) { return a.nome < b.nome ? -1 : 1; })
+      .map(function (e) { return '<option value="' + esc(e.mat) + '">' + esc(e.nome) + " · " + esc(e.mat) + "</option>"; }).join("");
+  }
+  if (!S.cp.ate) { S.cp.ate = cpHoje(); var d = new Date(); d.setDate(d.getDate() - 30); S.cp.de = d.toISOString().slice(0, 10); }
+  $("cpEnc").value = S.cp.enc; $("cpDe").value = S.cp.de; $("cpAte").value = S.cp.ate;
+  var r = S.cp.res, box = $("cpLista");
+  if (S.cp.carregando) { box.innerHTML = '<div class="card empty">⏳ Buscando os RDCs na nuvem…</div>'; $("cpRodape").classList.add("hidden"); return; }
+  if (!r) { box.innerHTML = '<div class="card empty">Escolha o encarregado e o período e toque em <b>Buscar RDCs</b>.</div>'; $("cpRodape").classList.add("hidden"); return; }
+  if (!r.rdcs.length) { box.innerHTML = '<div class="card empty">Nenhum RDC desse encarregado no período.</div>'; $("cpRodape").classList.add("hidden"); return; }
+  var nSel = Object.keys(S.cp.sel).length;
+  box.innerHTML = '<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">' +
+    '<b>' + r.rdcs.length + " RDC(s)</b>" + (r.repetidos ? '<span class="muted" style="font-size:12px"> · ' + r.repetidos + " repetido(s) na planilha não aparecem</span>" : "") +
+    '<span><button class="btn btn-outline btn-sm" data-cptodos="1">Marcar todos</button> <button class="btn btn-outline btn-sm" data-cptodos="0">Desmarcar</button></span></div>' +
+    r.rdcs.map(function (x, i) {
+      var temSig = !!r.assinaturas[String(x.CRIADO_EM || "").trim()];
+      return '<label class="esc-row" style="align-items:flex-start"><span class="esc-nome"><input type="checkbox" data-cpsel="' + i + '"' + (S.cp.sel[i] ? " checked" : "") + "> <b>" + esc(cpBr(x._iso)) + "</b> · " + esc(x.TURNO || "") +
+        ' <span class="esc-sub">· ' + esc(x.CALDEIRA || "") + " · presentes " + cpNum(x.EFETIVO_PRESENTE) + "/" + cpNum(x.EFETIVO_PREVISTO) + (temSig ? " · ✍️ assinado" : "") + "</span><br>" +
+        '<span class="esc-sub">' + esc(String(x.ATIVIDADE || "").slice(0, 140)) + "</span></span></label>";
+    }).join("") + "</div>";
+  $("cpRodape").classList.remove("hidden");
+  $("cpGerar").textContent = nSel ? "📄 Gerar comprovantes (" + nSel + ")" : "📄 Gerar comprovantes de todos (" + r.rdcs.length + ")";
+}
+
+function buscarComprov() {
+  S.cp.enc = $("cpEnc").value; S.cp.de = $("cpDe").value; S.cp.ate = $("cpAte").value;
+  if (!S.cp.enc) { toast("Escolha o encarregado.", "err"); return; }
+  if (!S.cp.de || !S.cp.ate || S.cp.de > S.cp.ate) { toast("Confira o período.", "err"); return; }
+  var e = S.porMat[S.cp.enc] || {};
+  S.cp.carregando = true; S.cp.res = null; S.cp.sel = {}; renderComprov();
+  api({ ap: "gestor_rdcs", token: S.token, mat_enc: S.cp.enc, nome_enc: e.nome || "", de: S.cp.de, ate: S.cp.ate }, 90000).then(function (r) {
+    S.cp.carregando = false;
+    if (!r.ok) throw new Error(r.erro || "Não consegui buscar os RDCs.");
+    var vistos = {}, lista = (r.rdcs || []).filter(function (x) { var k = JSON.stringify(x); if (vistos[k]) return false; vistos[k] = 1; return true; });
+    S.cp.res = { enc: e, rdcs: lista, assinaturas: r.assinaturas || {}, repetidos: (r.rdcs || []).length - lista.length };
+    renderComprov();
+  }).catch(function (er) { S.cp.carregando = false; renderComprov(); toast(er.message, "err"); });
+}
+
+function cpAusentes(x) {
+  var t = String(x.TRANSCRICAO || "").replace(/^Aus[eê]ncias:\s*/i, ""), porNome = {};
+  (S.pessoas || []).forEach(function (p) { porNome[norm(p.nome)] = p; });
+  return t.split(";").map(function (s) { return s.trim(); }).filter(function (s) { return /\((FALTA|ATESTADO|FOLGA)\)$/i.test(s); }).map(function (s) {
+    var m = s.match(/^(.*)\((FALTA|ATESTADO|FOLGA)\)$/i), nome = m[1].trim(), p = porNome[norm(nome)] || {};
+    return "<tr><td>" + esc(p.mat || "-") + "</td><td>" + esc(nome) + "</td><td>" + esc(p.funcao || "-") + "</td><td><strong>" + esc(m[2].toUpperCase()) + "</strong></td></tr>";
+  }).join("");
+}
+
+function cpHtmlUm(x, enc, sig) {
+  var hora = String(x.HORA_ENTREGA || String(x.CRIADO_EM || "").slice(11) || "00:00:00");
+  var mat = enc.mat || "";
+  var proto = "RDC-" + String(x._iso).replace(/-/g, "") + "-" + (mat || "000") + "-" + hora.replace(/:/g, "").slice(0, 4);
+  var web = !!sig;
+  var aus = cpAusentes(x);
+  var sigHtml = sig ? '<img src="' + sig + '" style="max-height:85px;display:block;margin:0 auto 4px auto;">'
+    : '<div style="height:55px;line-height:55px;color:#94a3b8;font-style:italic;font-size:12px;">' + "(Sem assinatura digital registrada)" + "</div>";
+  var kpi = function (rot, cor, v) { return '<div class="pdf-kpi"><div style="font-size:10px;color:' + cor + ';">' + rot + '</div><div style="font-size:16px;font-weight:800;color:' + cor + ';">' + v + "</div></div>"; };
+  return '<div class="pdf-doc cp-pag">' +
+    '<div class="pdf-hdr"><div style="display:flex;align-items:center;gap:12px;"><img src="logo_enesa.png" style="height:40px;">' +
+    '<div><div style="font-size:15px;font-weight:800;color:#0f172a;">RELATÓRIO DIÁRIO DE CAMPO (RDC) — COMPROVANTE DIGITAL</div><div style="font-size:11px;color:#475569;">' + esc(CP_OBRA) + "</div></div></div>" +
+    '<div style="text-align:right;font-size:11px;"><div><strong>Protocolo:</strong> ' + esc(proto) + '</div><div style="margin-top:2px;"><strong>2ª via</strong></div></div></div>' +
+    '<table class="pdf-tbl"><tr><th style="width:18%;">Encarregado</th><td style="width:32%;"><strong>' + esc(x.ENCARREGADO) + '</strong></td><th style="width:18%;">Matrícula</th><td style="width:32%;">' + esc(mat) + "</td></tr>" +
+    "<tr><th>Disciplina</th><td>" + esc(x.DISCIPLINA || "-") + "</td><th>Data / Turno</th><td>" + esc(cpBr(x._iso)) + " · " + esc(x.TURNO || "-") + "</td></tr>" +
+    "<tr><th>Caldeira / Área</th><td><strong>" + esc(x.CALDEIRA || "-") + "</strong></td><th>Local / Elevação</th><td>" + esc(x.LOCAL_ESPECIFICO || "-") + "</td></tr>" +
+    '<tr><th>Tema do DDS</th><td colspan="3">' + esc(x.DDS || "-") + "</td></tr></table>" +
+    '<div class="pdf-kpis">' + kpi("PREVISTO", "#475569", cpNum(x.EFETIVO_PREVISTO)) + kpi("PRESENTES", "#15803d", cpNum(x.EFETIVO_PRESENTE)) + kpi("FALTAS", "#b91c1c", cpNum(x.FALTAS)) +
+    kpi("ATESTADOS", "#b45309", cpNum(x.ATESTADOS)) + kpi("FOLGAS", "#6d28d9", cpNum(x.FOLGAS)) + "</div>" +
+    (aus ? '<table class="pdf-tbl"><thead><tr><th>Matrícula</th><th>Colaborador Ausente</th><th>Função</th><th>Status</th></tr></thead><tbody>' + aus + "</tbody></table>" : "") +
+    '<table class="pdf-tbl"><tr><th style="width:22%;">Atividades Executadas</th><td>' + esc(x.ATIVIDADE || "-") + "</td></tr>" +
+    "<tr><th>Impedimentos / Desvios</th><td>" + esc(x.PROBLEMAS || "Sem impedimentos relatados.") + "</td></tr></table>" +
+    (x.FOTO ? '<div style="margin-top:8px;font-size:11px;color:#475569;">📷 Foto de campo enviada ao SGO junto com este RDC (arquivo ' + esc(x.FOTO) + ").</div>" : "") +
+    '<div class="pdf-sig-box">' + sigHtml + '<div style="border-top:1px solid #334155;width:280px;margin:0 auto;padding-top:4px;font-size:11.5px;"><strong>' + esc(x.ENCARREGADO) + "</strong><br>Matrícula: " + esc(mat) + " · " + esc(x.DISCIPLINA || "") +
+    '<br><span style="font-size:10px;color:#64748b;">' + (web ? "Assinado digitalmente via SGO RDC Web · " : "Registro do SGO · ") + esc(proto) + "</span></div></div>" +
+    '<div style="text-align:right;font-size:10.5px;color:#475569;margin-top:14px;">Emitido digitalmente pelo <strong>RDC Web</strong> · SGO ENESA</div></div>';
+}
+
+function gerarComprov() {
+  var r = S.cp.res;
+  if (!r || !r.rdcs.length) return;
+  var idx = Object.keys(S.cp.sel).map(Number).sort(function (a, b) { return a - b; });
+  if (!idx.length) idx = r.rdcs.map(function (_, i) { return i; });
+  $("printComprov").innerHTML = idx.map(function (i) {
+    var x = r.rdcs[i];
+    return cpHtmlUm(x, r.enc, r.assinaturas[String(x.CRIADO_EM || "").trim()] || "");
+  }).join("");
+  var img = new Image();
+  img.onload = img.onerror = function () { setTimeout(function () { window.print(); }, 150); };
+  img.src = "logo_enesa.png";
+}
+
+document.addEventListener("change", function (ev) {
+  var c = ev.target.closest("[data-cpsel]");
+  if (!c) return;
+  var i = c.getAttribute("data-cpsel");
+  if (c.checked) S.cp.sel[i] = 1; else delete S.cp.sel[i];
+  renderComprov();
+});
+document.addEventListener("click", function (ev) {
+  var t = ev.target.closest("[data-cptodos]");
+  if (!t || !S.cp.res) return;
+  S.cp.sel = {};
+  if (t.getAttribute("data-cptodos") === "1") S.cp.res.rdcs.forEach(function (_, i) { S.cp.sel[i] = 1; });
+  renderComprov();
+});
+
+// ============================================================================
 // NAVEGAÇÃO
 // ============================================================================
 function irAba(a) {
@@ -1523,6 +1678,7 @@ function renderAba() {
   else if (S.aba === "historico") renderHistorico();
   else if (S.aba === "rdc") renderRdc();
   else if (S.aba === "escala") renderEscala();
+  else if (S.aba === "comprov") renderComprov();
 }
 
 // ============================================================================
@@ -1558,6 +1714,8 @@ function ligarEventos() {
   $("lgMat").addEventListener("keydown", function (e) { if (e.key === "Enter") $("lgSenha").focus(); });
   $("btnAtualizar").onclick = function () { carregarBase(); };
   $("btnSino").onclick = abrirAvisos;
+  $("cpBuscar").onclick = buscarComprov;
+  $("cpGerar").onclick = gerarComprov;
   $("avFechar").onclick = fecharAvisos;
   $("avAtualizar").onclick = function () { carregarAvisos(true); renderAvisos(); };
   $("painelAvisos").addEventListener("click", function (e) { if (e.target === this) fecharAvisos(); });
