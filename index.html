@@ -411,7 +411,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.5.2";
+var APP_VERSAO = "1.5.3";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1645,8 +1645,19 @@ function gerarComprov() {
     var x = r.rdcs[i];
     return cpHtmlUm(x, r.enc, r.assinaturas[String(x.CRIADO_EM || "").trim()] || "");
   }).join("");
+  // nome do PDF = título da página na hora de imprimir ("Salvar como PDF" usa esse nome)
+  var datas = idx.map(function (i) { return r.rdcs[i]._iso; }).sort();
+  var dt = function (iso) { return iso.slice(8, 10) + "-" + iso.slice(5, 7) + "-" + iso.slice(0, 4); };
+  var nomeEnc = String((r.enc && r.enc.nome) || (r.rdcs[idx[0]] || {}).ENCARREGADO || "").trim();
+  var ref = idx.length === 1 ? "RDC " + dt(datas[0])
+    : "RDCs " + dt(datas[0]) + " a " + dt(datas[datas.length - 1]) + " (" + idx.length + " RDCs)";
+  var tituloAntes = document.title;
+  document.title = ("Comprovante " + ref + " - " + nomeEnc).replace(/[\\/:*?"<>|]+/g, "-");
+  var voltou = false;
+  function voltarTitulo() { if (voltou) return; voltou = true; document.title = tituloAntes; }
+  window.addEventListener("afterprint", voltarTitulo, { once: true });
   var img = new Image();
-  img.onload = img.onerror = function () { setTimeout(function () { window.print(); }, 150); };
+  img.onload = img.onerror = function () { setTimeout(function () { window.print(); setTimeout(voltarTitulo, 1500); }, 150); };
   img.src = "logo_enesa.png";
 }
 
