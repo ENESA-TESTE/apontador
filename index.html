@@ -47,6 +47,12 @@
   .pdf-sig-box { margin-top: 16px; border: 1px solid #94a3b8; border-radius: 8px; padding: 10px 14px; text-align: center; page-break-inside: avoid; }
   .cp-pag { page-break-after: always; }
   .cp-pag:last-child { page-break-after: auto; }
+  @page { size: A4; margin: 0; }
+  @media print {
+    html, body { background: #fff !important; }
+    .pdf-doc { min-height: 285mm; box-sizing: border-box; padding: 12mm 14mm !important; display: flex; flex-direction: column; background: #fff; }
+    .pdf-fim { margin-top: auto; }
+  }
   @media print {
     body > *:not(#printComprov) { display: none !important; }
     #printComprov { display: block !important; }
@@ -405,7 +411,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.5.0";
+var APP_VERSAO = "1.5.1";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1624,9 +1630,9 @@ function cpHtmlUm(x, enc, sig) {
     '<table class="pdf-tbl"><tr><th style="width:22%;">Atividades Executadas</th><td>' + esc(x.ATIVIDADE || "-") + "</td></tr>" +
     "<tr><th>Impedimentos / Desvios</th><td>" + esc(x.PROBLEMAS || "Sem impedimentos relatados.") + "</td></tr></table>" +
     (x.FOTO ? '<div style="margin-top:8px;font-size:11px;color:#475569;">📷 Foto de campo enviada ao SGO junto com este RDC (arquivo ' + esc(x.FOTO) + ").</div>" : "") +
-    '<div class="pdf-sig-box">' + sigHtml + '<div style="border-top:1px solid #334155;width:280px;margin:0 auto;padding-top:4px;font-size:11.5px;"><strong>' + esc(x.ENCARREGADO) + "</strong><br>Matrícula: " + esc(mat) + " · " + esc(x.DISCIPLINA || "") +
+    '<div class="pdf-fim"><div class="pdf-sig-box">' + sigHtml + '<div style="border-top:1px solid #334155;width:280px;margin:0 auto;padding-top:4px;font-size:11.5px;"><strong>' + esc(x.ENCARREGADO) + "</strong><br>Matrícula: " + esc(mat) + " · " + esc(x.DISCIPLINA || "") +
     '<br><span style="font-size:10px;color:#64748b;">' + (web ? "Assinado digitalmente via SGO RDC Web · " : "Registro do SGO · ") + esc(proto) + "</span></div></div>" +
-    '<div style="text-align:right;font-size:10.5px;color:#475569;margin-top:14px;">Emitido digitalmente pelo <strong>RDC Web</strong> · SGO ENESA</div></div>';
+    '<div style="text-align:right;font-size:10.5px;color:#475569;margin-top:14px;">Emitido digitalmente pelo <strong>RDC Web</strong> · SGO ENESA</div></div></div>';
 }
 
 function gerarComprov() {
