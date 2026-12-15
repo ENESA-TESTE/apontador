@@ -411,7 +411,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.5.1";
+var APP_VERSAO = "1.5.2";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1555,6 +1555,7 @@ var CP_OBRA = "ENESA · Contrato 125 Arauco (PB & RB)";
 
 function cpHoje() { var d = new Date(); return d.getFullYear() + "-" + ("0" + (d.getMonth() + 1)).slice(-2) + "-" + ("0" + d.getDate()).slice(-2); }
 function cpNum(v) { var n = parseFloat(String(v === undefined || v === null ? "" : v).replace(",", ".")); return isNaN(n) ? "0" : String(Math.round(n)); }
+function cpDataReg(x) { var s = String(x.CRIADO_EM || x._iso || ""); return s.length >= 10 ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(2, 4) : s; }
 function cpBr(iso) { iso = String(iso || ""); return iso.length >= 10 ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : iso; }
 
 function renderComprov() {
@@ -1630,9 +1631,9 @@ function cpHtmlUm(x, enc, sig) {
     '<table class="pdf-tbl"><tr><th style="width:22%;">Atividades Executadas</th><td>' + esc(x.ATIVIDADE || "-") + "</td></tr>" +
     "<tr><th>Impedimentos / Desvios</th><td>" + esc(x.PROBLEMAS || "Sem impedimentos relatados.") + "</td></tr></table>" +
     (x.FOTO ? '<div style="margin-top:8px;font-size:11px;color:#475569;">📷 Foto de campo enviada ao SGO junto com este RDC (arquivo ' + esc(x.FOTO) + ").</div>" : "") +
-    '<div class="pdf-fim"><div class="pdf-sig-box">' + sigHtml + '<div style="border-top:1px solid #334155;width:280px;margin:0 auto;padding-top:4px;font-size:11.5px;"><strong>' + esc(x.ENCARREGADO) + "</strong><br>Matrícula: " + esc(mat) + " · " + esc(x.DISCIPLINA || "") +
-    '<br><span style="font-size:10px;color:#64748b;">' + (web ? "Assinado digitalmente via SGO RDC Web · " : "Registro do SGO · ") + esc(proto) + "</span></div></div>" +
-    '<div style="text-align:right;font-size:10.5px;color:#475569;margin-top:14px;">Emitido digitalmente pelo <strong>RDC Web</strong> · SGO ENESA</div></div></div>';
+    '<div class="pdf-fim"><div class="pdf-sig-box">' + sigHtml + '<div style="border-top:1px solid #334155;width:280px;margin:0 auto;padding-top:4px;font-size:11.5px;"><strong>' + esc(x.ENCARREGADO) + "</strong><br>Matrícula: " + esc(mat) +
+    '<br><span style="font-size:10px;color:#64748b;">' + (web ? "Assinado digitalmente via RDC Web · " : "Registro do SGO · ") + esc(cpDataReg(x)) + "</span></div></div>" +
+    '<div style="text-align:right;font-size:10.5px;color:#475569;margin-top:14px;">Emitido digitalmente pelo <strong>RDC Web</strong> · RDO ENESA</div></div></div>';
 }
 
 function gerarComprov() {
