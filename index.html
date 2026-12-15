@@ -74,6 +74,9 @@
   .sp-limpar { position: absolute; top: 6px; right: 6px; width: auto; }
   .sp-ok { margin-top: 12px; background: #dcfce7; color: #166534; border-radius: 10px; padding: 10px; font-weight: 700; font-size: 13.5px; }
   .sp-rec { margin-top: 12px; background: #fee2e2; color: #991b1b; border-radius: 10px; padding: 10px; font-weight: 700; font-size: 13.5px; }
+  .sp-chk { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: #16a34a; }
+  .sp-sel { border: 2px solid #16a34a; }
+  .sp-barra { position: sticky; top: 64px; z-index: 5; }
   #supObs { width: 100%; font-family: inherit; font-size: 14px; }
   .cp-pag:last-child { page-break-after: auto; }
   @page { size: A4; margin: 0; }
@@ -461,7 +464,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.6.1";
+var APP_VERSAO = "1.6.2";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1834,7 +1837,7 @@ document.addEventListener("click", function (ev) {
 // ✍️ SUPERVISÃO (login SUPERVISOR): RDCs dos encarregados favoritos para
 // analisar e assinar (com observação) ou recusar (com motivo).
 // ============================================================================
-S.sup = { res: null, carregando: false, filtro: "PEND", aberto: "", de: "", ate: "", traco: false };
+S.sup = { res: null, carregando: false, filtro: "PEND", aberto: "", de: "", ate: "", traco: false, sel: {} };
 function ehSupervisor() { return S.perfil === "SUPERVISOR"; }
 function supChave(x) { return norm(x.ENCARREGADO) + "|" + String(x.CRIADO_EM || "").trim(); }
 function supStatus(x) { var r = S.sup.res, d = r && r.supMap[supChave(x)]; return d || null; }
@@ -1866,6 +1869,7 @@ function supBuscar() {
     Object.keys(r.sup || {}).forEach(function (k) { var d = r.sup[k]; supMap[norm(d.enc) + "|" + String(d.criado_em || "").trim()] = d; });
     S.sup.de = r.de; S.sup.ate = r.ate;
     S.sup.res = { encs: r.encs || [], rdcs: lista, assin: r.assin_enc || {}, supMap: supMap };
+    S.sup.sel = {};
     renderAssinar();
   }).catch(function (e) { S.sup.carregando = false; renderAssinar(); toast(e.message, "err"); });
 }
@@ -1890,16 +1894,24 @@ function renderAssinar() {
   var lista = r.rdcs.filter(function (x) { var d = supStatus(x), st = d ? d.status : "PEND"; return S.sup.filtro === "TODOS" || st === S.sup.filtro; });
   if (!r.rdcs.length) { box.innerHTML = '<div class="card empty">Nenhum RDC dos seus encarregados nesse período.</div>'; return; }
   if (!lista.length) { box.innerHTML = '<div class="card empty">' + (S.sup.filtro === "PEND" ? "Tudo assinado por aqui. 👍" : "Nada nesse filtro.") + "</div>"; return; }
-  box.innerHTML = lista.map(function (x) {
+  var podeSel = lista.filter(function (x) { var d = supStatus(x); return !d || d.status !== "ASSINADO"; });
+  Object.keys(S.sup.sel).forEach(function (k) { if (!podeSel.some(function (x) { return supChave(x) === k; })) delete S.sup.sel[k]; });
+  var nSel = Object.keys(S.sup.sel).length;
+  var barra = podeSel.length ? '<div class="card sp-barra"><div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">' +
+    '<span class="muted" style="font-size:12.5px">Para assinar vários de uma vez, marque os RDCs</span>' +
+    '<span><button class="link" data-supmarcar="1">Marcar todos</button> · <button class="link" data-supmarcar="0">Desmarcar</button></span></div>' +
+    (nSel ? '<button class="btn btn-success" data-suplote="1" style="margin-top:8px">✅ Assinar selecionados (' + nSel + ")</button>" : "") + "</div>" : "";
+  box.innerHTML = barra + lista.map(function (x) {
     var k = supChave(x), d = supStatus(x), aberto = S.sup.aberto === k;
+    var chk = (!d || d.status !== "ASSINADO") ? '<input type="checkbox" class="sp-chk" data-supsel="' + esc(k) + '"' + (S.sup.sel[k] ? " checked" : "") + ">" : "";
     var stB = !d ? '<span class="badge" style="background:#fef3c7;color:#92400e">⏳ Pendente</span>'
       : d.status === "ASSINADO" ? '<span class="badge" style="background:#dcfce7;color:#166534">✅ Assinado</span>'
       : '<span class="badge" style="background:#fee2e2;color:#991b1b">❌ Recusado</span>';
     var encSig = r.assin[k] ? '<span class="badge" style="background:#e0e7ff;color:#3730a3">✍️ enc.</span>' : '<span class="badge" style="background:#f1f5f9;color:#64748b">sem ass. enc.</span>';
-    return '<div class="card sp-card' + (aberto ? " sp-aberto" : "") + '"><div class="sp-hd" data-supabrir="' + esc(k) + '">' +
+    return '<div class="card sp-card' + (aberto ? " sp-aberto" : "") + (S.sup.sel[k] ? " sp-sel" : "") + '"><div style="display:flex;gap:10px;align-items:flex-start">' + chk + '<div class="sp-hd" style="flex:1" data-supabrir="' + esc(k) + '">' +
       '<div><b>' + esc(supDia(x._iso)) + "</b> · " + esc(x.TURNO || "") + '<div class="muted" style="font-size:12.5px;margin-top:2px">' + esc(x.ENCARREGADO) + "</div>" +
       '<div class="muted" style="font-size:12px">' + esc(x.CALDEIRA || "") + " · presentes " + cpNum(x.EFETIVO_PRESENTE) + "/" + cpNum(x.EFETIVO_PREVISTO) + "</div></div>" +
-      '<div style="text-align:right">' + stB + "<br>" + encSig + '<div style="font-size:18px;margin-top:4px">' + (aberto ? "▴" : "▾") + "</div></div></div>" +
+      '<div style="text-align:right">' + stB + "<br>" + encSig + '<div style="font-size:18px;margin-top:4px">' + (aberto ? "▴" : "▾") + "</div></div></div></div>" +
       (aberto ? supDetalhe(x, d) : "") + "</div>";
   }).join("");
   if (S.sup.aberto) supPrepararCanvas();
@@ -1997,12 +2009,73 @@ function supDecidir(acao) {
 document.addEventListener("click", function (ev) {
   var t;
   if ((t = ev.target.closest("[data-supabrir]"))) { var k = t.getAttribute("data-supabrir"); S.sup.aberto = S.sup.aberto === k ? "" : k; renderAssinar(); if (S.sup.aberto) setTimeout(function () { t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); return; }
+  if ((t = ev.target.closest("[data-supmarcar]"))) {
+    var r0 = S.sup.res; S.sup.sel = {};
+    if (t.getAttribute("data-supmarcar") === "1" && r0) r0.rdcs.forEach(function (x) { var d = supStatus(x), st = d ? d.status : "PEND"; if (st !== "ASSINADO" && (S.sup.filtro === "TODOS" || st === S.sup.filtro)) S.sup.sel[supChave(x)] = 1; });
+    renderAssinar(); return;
+  }
+  if (ev.target.closest("[data-suplote]")) { supAbrirLote(); return; }
   if ((t = ev.target.closest("[data-supfiltro]"))) { S.sup.filtro = t.getAttribute("data-supfiltro"); S.sup.aberto = ""; renderAssinar(); return; }
   if ((t = ev.target.closest("[data-supacao]"))) { supDecidir(t.getAttribute("data-supacao")); return; }
   if ((t = ev.target.closest("[data-suplimpar]"))) { supPrepararCanvas(); var cv = $("supCanvas"); if (cv) cv.style.outline = ""; return; }
   if (ev.target.id === "supBuscar") { S.sup.de = $("supDe").value; S.sup.ate = $("supAte").value; if (S.sup.de && S.sup.ate && S.sup.de > S.sup.ate) { toast("Confira o período.", "err"); return; } S.sup.aberto = ""; supBuscar(); }
 });
-setInterval(function () { if (ehSupervisor() && S.token && S.aba === "assinar" && !S.sup.aberto && document.visibilityState === "visible") supBuscar(); }, 5 * 60000);
+document.addEventListener("change", function (ev) {
+  var c = ev.target.closest("[data-supsel]");
+  if (!c) return;
+  var k = c.getAttribute("data-supsel");
+  if (c.checked) S.sup.sel[k] = 1; else delete S.sup.sel[k];
+  renderAssinar();
+});
+function supAbrirLote() {
+  var r = S.sup.res; if (!r) return;
+  var alvo = r.rdcs.filter(function (x) { return S.sup.sel[supChave(x)]; });
+  if (!alvo.length) return;
+  var box = document.createElement("div");
+  box.className = "overlay";
+  box.innerHTML = '<div class="sheet"><div class="sheet-hd"><h3>✅ Assinar ' + alvo.length + ' RDC(s)</h3></div><div class="sheet-bd">' +
+    '<div style="max-height:130px;overflow:auto;font-size:12.5px;margin-bottom:8px">' + alvo.map(function (x) { return "• " + esc(supDia(x._iso)) + " · " + esc(x.TURNO || "") + " · " + esc(primeiroNome(x.ENCARREGADO)); }).join("<br>") + "</div>" +
+    '<div class="sp-tit" style="margin-top:4px">Observação (opcional, vale para todos)</div><textarea class="lt-obs" rows="2" style="width:100%;font-family:inherit;font-size:14px"></textarea>' +
+    '<div class="sp-tit">Sua assinatura</div><div class="sp-canvas-box"><canvas class="lt-cv"></canvas><button class="btn btn-outline btn-sm sp-limpar lt-limpar">Limpar</button></div></div>' +
+    '<div class="sheet-ft"><button class="btn btn-outline lt-n">Cancelar</button><button class="btn btn-success lt-s">✅ Assinar todos</button></div></div>';
+  $("modais").appendChild(box);
+  var c = box.querySelector(".lt-cv"), traco = false;
+  function preparar() {
+    var w = c.parentNode.clientWidth || 320, h = 150, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = w * dpr; c.height = h * dpr; c.style.width = w + "px"; c.style.height = h + "px";
+    var g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#0f172a"; g.lineWidth = 2.2; g.lineCap = "round"; g.lineJoin = "round"; traco = false;
+    var on = false, pos = function (e) { var b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    c.onpointerdown = function (e) { e.preventDefault(); on = true; c.setPointerCapture(e.pointerId); var p = pos(e); g.beginPath(); g.moveTo(p[0], p[1]); };
+    c.onpointermove = function (e) { if (!on) return; e.preventDefault(); var p = pos(e); g.lineTo(p[0], p[1]); g.stroke(); traco = true; };
+    c.onpointerup = c.onpointercancel = function () { on = false; };
+  }
+  setTimeout(preparar, 30);
+  box.querySelector(".lt-limpar").onclick = preparar;
+  box.querySelector(".lt-n").onclick = function () { box.remove(); };
+  box.querySelector(".lt-s").onclick = function () {
+    if (!traco) { toast("Faça a sua assinatura no quadro.", "err"); return; }
+    var url = c.toDataURL("image/png");
+    if (url.length > 48000) {
+      var t = document.createElement("canvas"); t.width = 420; t.height = Math.round(c.height * 420 / c.width);
+      var g2 = t.getContext("2d"); g2.fillStyle = "#fff"; g2.fillRect(0, 0, t.width, t.height); g2.drawImage(c, 0, 0, t.width, t.height);
+      url = t.toDataURL("image/png"); if (url.length > 48000) url = t.toDataURL("image/jpeg", 0.6);
+    }
+    if (url.length > 48000) { toast("Assinatura muito grande. Limpe e assine de novo.", "err"); return; }
+    if (!navigator.onLine) { toast("Sem internet agora.", "err"); return; }
+    var obs = box.querySelector(".lt-obs").value.trim();
+    var bt = box.querySelector(".lt-s"); bt.disabled = true; bt.textContent = "Assinando…";
+    api({ ap: "sup_lote", token: S.token, obs: obs, assinatura: url,
+      itens: alvo.map(function (x) { return { enc: x.ENCARREGADO, criado_em: x.CRIADO_EM, data: x._iso }; }) }, 90000).then(function (res) {
+      if (!res.ok) throw new Error(res.erro || "Não consegui gravar.");
+      var feitos = {}; (res.feitos || []).forEach(function (f) { feitos[f] = 1; });
+      alvo.forEach(function (x) { if (feitos[String(x.CRIADO_EM).trim()]) r.supMap[supChave(x)] = { enc: x.ENCARREGADO, criado_em: x.CRIADO_EM, status: "ASSINADO", obs: obs, motivo: "", em: res.em, supervisor: S.nome }; });
+      S.sup.sel = {}; S.sup.aberto = ""; box.remove();
+      toast("✅ " + res.n + " RDC(s) assinados.", "ok"); renderAssinar();
+    }).catch(function (e) { bt.disabled = false; bt.textContent = "✅ Assinar todos"; toast(e.message, "err", 6000); });
+  };
+}
+setInterval(function () { if (ehSupervisor() && S.token && S.aba === "assinar" && !S.sup.aberto && !Object.keys(S.sup.sel).length && document.visibilityState === "visible") supBuscar(); }, 5 * 60000);
 
 // ============================================================================
 // NAVEGAÇÃO
