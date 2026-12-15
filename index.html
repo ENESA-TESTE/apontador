@@ -74,6 +74,13 @@
   .sp-limpar { position: absolute; top: 6px; right: 6px; width: auto; }
   .sp-ok { margin-top: 12px; background: #dcfce7; color: #166534; border-radius: 10px; padding: 10px; font-weight: 700; font-size: 13.5px; }
   .sp-rec { margin-top: 12px; background: #fee2e2; color: #991b1b; border-radius: 10px; padding: 10px; font-weight: 700; font-size: 13.5px; }
+  .pn-sup { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 7px 0; border-bottom: 1px solid #f1f5f9; font-size: 13px; }
+  .pn-enc { padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+  .pn-top { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+  .pn-top .link { text-align: left; font-size: 13.5px; }
+  .pn-nums { font-size: 12.5px; margin-top: 2px; }
+  .pn-bar { height: 6px; background: #f1f5f9; border-radius: 4px; margin-top: 5px; overflow: hidden; }
+  .pn-bar div { height: 100%; background: #16a34a; }
   .sp-chk { width: 22px; height: 22px; margin-top: 2px; flex: none; accent-color: #16a34a; }
   .sp-sel { border: 2px solid #16a34a; }
   .sp-barra { position: sticky; top: 64px; z-index: 5; }
@@ -388,6 +395,22 @@
 
     <!-- ===== HISTÓRICO ===== -->
     <section id="aba-comprov" class="aba hidden">
+      <div class="seg" style="margin-bottom:10px">
+        <button data-cpmodo="painel">📊 Painel</button>
+        <button data-cpmodo="comprov">📄 Comprovantes</button>
+      </div>
+      <div id="cpPainelBox">
+        <div class="card">
+          <div class="card-title">📊 Painel de assinaturas</div>
+          <div class="grid2">
+            <div><div class="muted" style="font-size:12px;margin-bottom:3px">De</div><input type="date" id="pnDe"></div>
+            <div><div class="muted" style="font-size:12px;margin-bottom:3px">Até</div><input type="date" id="pnAte"></div>
+          </div>
+          <button class="btn btn-primary" id="pnBuscar" style="margin-top:10px">🔄 Atualizar painel</button>
+        </div>
+        <div id="pnLista"></div>
+      </div>
+      <div id="cpComprovBox">
       <div class="card">
         <div class="card-title">📄 Comprovantes de RDC</div>
         <div class="row"><select id="cpEnc"></select></div>
@@ -402,6 +425,7 @@
         <button class="btn btn-success" id="cpPlanAss" style="margin-bottom:8px">✍️ Assinar como Planejamento</button>
         <button class="btn btn-primary" id="cpGerar">📄 Gerar comprovantes</button>
         <div class="muted" style="font-size:12px;margin-top:6px">Abre a tela de impressão: escolha <b>Salvar como PDF</b>. Sai um comprovante por página.</div>
+      </div>
       </div>
     </section>
 
@@ -464,7 +488,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.6.2";
+var APP_VERSAO = "1.7.0";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1584,8 +1608,9 @@ function pintarSino() {
   aplicarPerfilNav();
   var b = $("btnSino");
   if (!b) return;
-  b.classList.toggle("hidden", !escGestor());
-  if (!escGestor()) return;
+  var temSino = escGestor() || S.perfil === "SUPERVISOR";
+  b.classList.toggle("hidden", !temSino);
+  if (!temSino) return;
   var vistos = LS.get(avChaveVistos(), {}), novos = S.av.itens.filter(function (x) { return !vistos[x.k]; }).length;
   $("sinoN").textContent = novos > 9 ? "9+" : String(novos);
   $("sinoN").classList.toggle("hidden", !novos);
@@ -1593,6 +1618,7 @@ function pintarSino() {
 function abrirAvisos() {
   S.av.aberto = true; $("painelAvisos").classList.remove("hidden");
   renderAvisos(); carregarAvisos(false);
+  if (S.perfil === "SUPERVISOR" && (!S.sup.res || Date.now() - S.av.em > 5 * 60000)) supBuscar();
 }
 function fecharAvisos() {
   S.av.aberto = false; $("painelAvisos").classList.add("hidden");
@@ -1606,13 +1632,14 @@ function renderAvisos() {
   else if (S.av.erro && !S.av.itens.length) h = '<div class="muted" style="padding:14px">⚠️ ' + esc(S.av.erro) + "</div>";
   else if (!S.av.itens.length) h = '<div class="muted" style="padding:14px">Nenhum aviso agora. 👍</div>';
   else h = S.av.itens.map(function (x) {
-    return '<div class="av-item' + (vistos[x.k] ? "" : " av-novo") + (x.nivel <= 2 ? " av-forte" : "") + '" ' + (x.ir === "comprov" ? 'data-avcp="1"' : 'data-avdata="' + esc(x.data) + '"') + '>' + x.texto + "</div>";
+    return '<div class="av-item' + (vistos[x.k] ? "" : " av-novo") + (x.nivel <= 2 ? " av-forte" : "") + '" ' + (x.ir === "comprov" ? 'data-avcp="1"' : x.ir === "assinar" ? 'data-avsup="1"' : 'data-avdata="' + esc(x.data) + '"') + '>' + x.texto + "</div>";
   }).join("");
   $("avLista").innerHTML = h;
   $("avRodape").textContent = S.av.carregando ? "Atualizando…" : (S.av.em ? "Atualizado às " + new Date(S.av.em).toTimeString().slice(0, 5) : "");
 }
 document.addEventListener("click", function (ev) {
   if (ev.target.closest("[data-avcp]")) { fecharAvisos(); irAba("comprov"); return; }
+  if (ev.target.closest("[data-avsup]")) { fecharAvisos(); S.sup.filtro = "PEND"; S.sup.aberto = ""; irAba("assinar"); return; }
   var it = ev.target.closest("[data-avdata]");
   if (!it) return;
   var d = it.getAttribute("data-avdata");
@@ -1634,7 +1661,73 @@ function cpNum(v) { var n = parseFloat(String(v === undefined || v === null ? ""
 function cpDataReg(x) { var s = String(x.CRIADO_EM || x._iso || ""); return s.length >= 10 ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(2, 4) : s; }
 function cpBr(iso) { iso = String(iso || ""); return iso.length >= 10 ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : iso; }
 
+S.pn = { res: null, carregando: false, de: "", ate: "", _auto: 0 };
+if (!S.cp.modo) S.cp.modo = "painel";
+function pnBuscar() {
+  if (!escGestor() || S.pn.carregando) return;
+  if (!navigator.onLine) { toast("Sem internet agora.", "err"); return; }
+  S.pn.carregando = true; renderPainel();
+  api({ ap: "gestor_painel", token: S.token, de: S.pn.de, ate: S.pn.ate }, 120000).then(function (r) {
+    S.pn.carregando = false;
+    if (!r.ok) throw new Error(r.erro || "Não consegui montar o painel.");
+    S.pn.de = r.de; S.pn.ate = r.ate; S.pn.res = r; renderPainel();
+  }).catch(function (e) { S.pn.carregando = false; renderPainel(); toast(e.message, "err", 6000); });
+}
+function renderPainel() {
+  var box = $("pnLista"); if (!box) return;
+  $("pnDe").value = S.pn.de || ""; $("pnAte").value = S.pn.ate || "";
+  if (S.pn.carregando) { box.innerHTML = '<div class="card empty">⏳ Montando o painel (pode levar uns segundos)…</div>'; return; }
+  var r = S.pn.res;
+  if (!r) { box.innerHTML = '<div class="card empty">Toque em <b>Atualizar painel</b>.</div>'; if (!S.pn._auto) { S.pn._auto = 1; pnBuscar(); } return; }
+  if (!r.encs.length) { box.innerHTML = '<div class="card empty">Nenhum RDC no período.</div>'; return; }
+  var T = { total: 0, completos: 0, sup_pend: 0, recusados: 0, enc_ass: 0, plan_ass: 0, sup_ass: 0 }, porSup = {};
+  r.encs.forEach(function (e) {
+    Object.keys(T).forEach(function (k) { T[k] += e[k] || 0; });
+    var sups = e.supervisores.length ? e.supervisores : ["(sem supervisor)"];
+    sups.forEach(function (s) { var o = porSup[s] = porSup[s] || { pend: 0, rec: 0, encs: 0, antigo: 0 }; o.pend += e.sup_pend; o.rec += e.recusados; o.encs++; o.antigo = Math.max(o.antigo, e.dias_atraso || 0); });
+  });
+  var pct = function (a, b) { return b ? Math.round(a * 100 / b) : 0; };
+  var kpi = function (rot, v, cor) { return '<div><small>' + rot + '</small><b style="color:' + cor + '">' + v + "</b></div>"; };
+  var h = '<div class="card"><div class="sp-kpis" style="grid-template-columns:repeat(4,1fr);margin:0">' +
+    kpi("RDCs", T.total, "#0f172a") + kpi("3 assinaturas", T.completos + " (" + pct(T.completos, T.total) + "%)", "#15803d") +
+    kpi("Falta sup.", T.sup_pend, "#b45309") + kpi("Recusados", T.recusados, "#b91c1c") + "</div>" +
+    '<div class="muted" style="font-size:12px;margin-top:8px">✍️ encarregado ' + pct(T.enc_ass, T.total) + "% · ✅ supervisor " + pct(T.sup_ass, T.total) + "% · 📐 planejamento " + pct(T.plan_ass, T.total) + "%</div></div>";
+  var sups = Object.keys(porSup).sort(function (a, b) { return porSup[b].pend - porSup[a].pend; });
+  h += '<div class="card"><div class="card-title" style="font-size:14px">Por supervisor</div>' + sups.map(function (s) {
+    var o = porSup[s];
+    return '<div class="pn-sup"><b>' + esc(s) + '</b><span>' + o.encs + " enc. · " +
+      (o.pend ? '<b style="color:#b45309">⏳ ' + o.pend + " pendente(s)</b>" + (o.antigo ? " · mais antigo há " + o.antigo + " dia(s)" : "") : '<span style="color:#15803d">✅ em dia</span>') +
+      (o.rec ? ' · <b style="color:#b91c1c">❌ ' + o.rec + "</b>" : "") + "</span></div>";
+  }).join("") + "</div>";
+  h += '<div class="card"><div class="card-title" style="font-size:14px">Por encarregado</div><div class="muted" style="font-size:12px;margin-bottom:6px">Toque no nome para ver os RDCs e gerar os comprovantes.</div>' + r.encs.map(function (e) {
+    var cor = e.sup_pend ? (e.dias_atraso >= 3 ? "#b91c1c" : "#b45309") : "#15803d";
+    return '<div class="pn-enc"><div class="pn-top"><button class="link" data-pnenc="' + esc(e.enc) + '"><b>' + esc(e.enc) + "</b></button>" +
+      '<span style="color:' + cor + ';font-weight:700;font-size:12.5px">' + (e.sup_pend ? "⏳ " + e.sup_pend + (e.dias_atraso ? " · há " + e.dias_atraso + "d" : "") : "✅") + "</span></div>" +
+      '<div class="muted" style="font-size:11.5px">' + esc(e.supervisores.join(", ") || "sem supervisor") + "</div>" +
+      '<div class="pn-nums">' + e.total + " RDC · ✍️ " + e.enc_ass + " · ✅ " + e.sup_ass + " · 📐 " + e.plan_ass + (e.recusados ? ' · <b style="color:#b91c1c">❌ ' + e.recusados + "</b>" : "") + (e.corrigidos ? " · 🔁 " + e.corrigidos : "") + "</div>" +
+      '<div class="pn-bar"><div style="width:' + pct(e.completos, e.total) + '%"></div></div></div>';
+  }).join("") + "</div>";
+  box.innerHTML = h;
+}
+function aplicarModoCp() {
+  document.querySelectorAll("[data-cpmodo]").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-cpmodo") === S.cp.modo); });
+  $("cpPainelBox").classList.toggle("hidden", S.cp.modo !== "painel");
+  $("cpComprovBox").classList.toggle("hidden", S.cp.modo !== "comprov");
+  if (S.cp.modo === "painel") renderPainel();
+}
+document.addEventListener("click", function (ev) {
+  var t;
+  if ((t = ev.target.closest("[data-cpmodo]"))) { S.cp.modo = t.getAttribute("data-cpmodo"); aplicarModoCp(); if (S.cp.modo === "comprov") renderComprov(); return; }
+  if (ev.target.id === "pnBuscar") { S.pn.de = $("pnDe").value; S.pn.ate = $("pnAte").value; if (S.pn.de && S.pn.ate && S.pn.de > S.pn.ate) { toast("Confira o período.", "err"); return; } pnBuscar(); return; }
+  if ((t = ev.target.closest("[data-pnenc]"))) {
+    var nm = norm(t.getAttribute("data-pnenc")), e = (S.encs || []).filter(function (x) { return norm(x.nome) === nm; })[0];
+    if (!e) { toast("Esse encarregado não está no PDE agora.", "err"); return; }
+    S.cp.modo = "comprov"; S.cp.enc = e.mat; S.cp.de = S.pn.de; S.cp.ate = S.pn.ate; aplicarModoCp(); renderComprov(); buscarComprov();
+  }
+});
+
 function renderComprov() {
+  aplicarModoCp();
   if (!escGestor()) { $("cpLista").innerHTML = '<div class="card empty">Esta tela é só para o login de gestor.</div>'; return; }
   if (!$("cpEnc").options.length) {
     $("cpEnc").innerHTML = '<option value="">Escolha o encarregado…</option>' + (S.encs || []).slice().sort(function (a, b) { return a.nome < b.nome ? -1 : 1; })
@@ -1653,7 +1746,7 @@ function renderComprov() {
     r.rdcs.map(function (x, i) {
       var temSig = !!r.assinaturas[String(x.CRIADO_EM || "").trim()], sp = (r.sup || {})[String(x.CRIADO_EM || "").trim()];
       var pl = (r.plan || {})[String(x.CRIADO_EM || "").trim()];
-      var stSup = (pl ? " · 📐 plan. assinou" : " · 📐 plan. pendente") + (!sp ? " · ⏳ sup. pendente" : sp.status === "ASSINADO" ? " · ✅ sup. " + esc(primeiroNome(sp.supervisor)) : " · ❌ recusado por " + esc(primeiroNome(sp.supervisor)));
+      var stSup = (pl ? " · 📐 plan. assinou" : " · 📐 plan. pendente") + (!sp ? " · ⏳ sup. pendente" : sp.status === "ASSINADO" ? " · ✅ sup. " + esc(primeiroNome(sp.supervisor)) : (sp.status === "CORRIGIDO" ? " · 🔁 substituído por RDC corrigido" : " · ❌ recusado por " + esc(primeiroNome(sp.supervisor))));
       return '<label class="esc-row" style="align-items:flex-start"><span class="esc-nome"><input type="checkbox" data-cpsel="' + i + '"' + (S.cp.sel[i] ? " checked" : "") + "> <b>" + esc(cpBr(x._iso)) + "</b> · " + esc(x.TURNO || "") +
         ' <span class="esc-sub">· ' + esc(x.CALDEIRA || "") + " · presentes " + cpNum(x.EFETIVO_PRESENTE) + "/" + cpNum(x.EFETIVO_PREVISTO) + (temSig ? " · ✍️ enc. assinou" : " · sem ass. enc.") + stSup + "</span><br>" +
         '<span class="esc-sub">' + esc(String(x.ATIVIDADE || "").slice(0, 140)) + "</span></span></label>";
@@ -1711,8 +1804,8 @@ function cpHtmlUm(x, enc, sig, sp, pl) {
     '<table class="pdf-tbl"><tr><th style="width:22%;">Atividades Executadas</th><td>' + esc(x.ATIVIDADE || "-") + "</td></tr>" +
     "<tr><th>Impedimentos / Desvios</th><td>" + esc(x.PROBLEMAS || "Sem impedimentos relatados.") + "</td></tr></table>" +
     (x.FOTO ? '<div style="margin-top:8px;font-size:11px;color:#475569;">📷 Foto de campo enviada ao SGO junto com este RDC (arquivo ' + esc(x.FOTO) + ").</div>" : "") +
-    (sp && (sp.obs || sp.status === "RECUSADO") ? '<table class="pdf-tbl">' + (sp.obs ? '<tr><th style="width:22%;">Observação do supervisor</th><td>' + esc(sp.obs) + "</td></tr>" : "") +
-      (sp.status === "RECUSADO" ? '<tr><th style="width:22%;color:#b91c1c;">Recusado pelo supervisor</th><td><strong>' + esc(sp.motivo || "-") + "</strong></td></tr>" : "") + "</table>" : "") +
+    (sp && (sp.obs || sp.status === "RECUSADO" || sp.status === "CORRIGIDO") ? '<table class="pdf-tbl">' + (sp.obs && sp.status !== "CORRIGIDO" ? '<tr><th style="width:22%;">Observação do supervisor</th><td>' + esc(sp.obs) + "</td></tr>" : "") +
+      (sp.status === "RECUSADO" || sp.status === "CORRIGIDO" ? '<tr><th style="width:22%;color:#b91c1c;">Recusado pelo supervisor</th><td><strong>' + esc(sp.motivo || "-") + "</strong>" + (sp.status === "CORRIGIDO" ? "<br>🔁 O encarregado enviou um RDC corrigido no lugar deste." : "") + "</td></tr>" : "") + "</table>" : "") +
     '<div class="pdf-fim"><div class="pdf-sigs">' +
       cpCaixaAss(sigHtml, "ENCARREGADO / MESTRE", esc(x.ENCARREGADO), "Matrícula: " + esc(mat), (web ? "Assinado via RDC Web · " : "Registro do SGO · ") + esc(cpDataReg(x))) +
       cpSupBox(sp) + cpPlanBox(pl) + "</div>" +
@@ -1730,6 +1823,8 @@ function cpSupBox(sp) {
   var R = "SUPERVISOR / COORDENADOR";
   if (sp && sp.status === "ASSINADO" && sp.assinatura)
     return cpCaixaAss('<img src="' + sp.assinatura + '" class="cp-ass-img">', R, esc(sp.supervisor), "Matrícula: " + esc(sp.mat_sup), "Assinado digitalmente · " + esc(cpDtCurta(sp.em)));
+  if (sp && sp.status === "CORRIGIDO")
+    return cpCaixaAss('<div class="cp-ass-vazio" style="color:#075985;font-weight:800;font-style:normal;">🔁 RDC SUBSTITUÍDO</div>', R, esc(sp.supervisor), "Matrícula: " + esc(sp.mat_sup), "Recusado e corrigido depois");
   if (sp && sp.status === "RECUSADO")
     return cpCaixaAss('<div class="cp-ass-vazio" style="color:#b91c1c;font-weight:800;font-style:normal;">❌ RDC RECUSADO</div>', R, esc(sp.supervisor), "Matrícula: " + esc(sp.mat_sup), "Recusado em " + esc(cpDtCurta(sp.em)));
   return cpCaixaAss("", R, "", "", "");
@@ -1841,10 +1936,33 @@ S.sup = { res: null, carregando: false, filtro: "PEND", aberto: "", de: "", ate:
 function ehSupervisor() { return S.perfil === "SUPERVISOR"; }
 function supChave(x) { return norm(x.ENCARREGADO) + "|" + String(x.CRIADO_EM || "").trim(); }
 function supStatus(x) { var r = S.sup.res, d = r && r.supMap[supChave(x)]; return d || null; }
+function supGrupo(d) { return !d ? "PEND" : d.status === "CORRIGIDO" ? "RECUSADO" : d.status; }
+function supAssinavel(d) { return !d || d.status === "RECUSADO"; }
+function supEhCorrecao(x) {
+  var r = S.sup.res; if (!r) return false;
+  return Object.keys(r.supMap).some(function (k) { var d = r.supMap[k]; return d.status === "CORRIGIDO" && d.data === x._iso && norm(d.enc) === norm(x.ENCARREGADO) && String(d.obs || "").indexOf(String(x.CRIADO_EM || "").trim()) >= 0; });
+}
 function supDia(iso) { var d = new Date(iso + "T12:00:00"); return ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"][d.getDay()] + " " + cpBr(iso).slice(0, 5); }
 function supDataCurta(s) { s = String(s || ""); return s.length >= 16 ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(2, 4) + " " + s.slice(11, 16) : s; }
 
 // nav: o supervisor só vê a aba de assinar
+function montarAvisosSupervisor() {
+  var r = S.sup.res, out = [], porEnc = {};
+  if (!r) return out;
+  r.rdcs.forEach(function (x) {
+    var d = supStatus(x);
+    if (d) return;
+    (porEnc[x.ENCARREGADO] = porEnc[x.ENCARREGADO] || []).push(x);
+    if (supEhCorrecao(x)) out.push({ k: "supcorr|" + supChave(x), nivel: 2, data: x._iso, ir: "assinar",
+      texto: "🔁 <b>" + esc(x.ENCARREGADO) + "</b> reenviou corrigido o RDC de " + esc(supDia(x._iso)) + ". Falta a sua assinatura." });
+  });
+  Object.keys(porEnc).forEach(function (enc) {
+    var l = porEnc[enc], mais = l.reduce(function (m, x) { return x._iso < m ? x._iso : m; }, l[0]._iso);
+    out.push({ k: "suppend|" + norm(enc) + "|" + l.length + "|" + l[0].CRIADO_EM, nivel: 3, data: mais, ir: "assinar",
+      texto: "✍️ <b>" + l.length + "</b> RDC(s) de <b>" + esc(enc) + "</b> esperando a sua assinatura (desde " + esc(supDia(mais)) + ")." });
+  });
+  return out.sort(function (a, b) { return a.nivel - b.nivel || (a.data < b.data ? -1 : 1); });
+}
 function aplicarPerfilNav() {
   var sup = ehSupervisor();
   document.querySelectorAll("#nav button").forEach(function (b) {
@@ -1870,6 +1988,7 @@ function supBuscar() {
     S.sup.de = r.de; S.sup.ate = r.ate;
     S.sup.res = { encs: r.encs || [], rdcs: lista, assin: r.assin_enc || {}, supMap: supMap };
     S.sup.sel = {};
+    S.av.itens = montarAvisosSupervisor(); S.av.em = Date.now(); pintarSino(); if (S.av.aberto) renderAvisos();
     renderAssinar();
   }).catch(function (e) { S.sup.carregando = false; renderAssinar(); toast(e.message, "err"); });
 }
@@ -1889,12 +2008,12 @@ function renderAssinar() {
   var r = S.sup.res;
   if (!r) { box.innerHTML = favs.length ? '<div class="card empty">Toque em <b>Buscar</b> para ver os RDCs.</div>' : ""; if (favs.length && !S.sup._auto) { S.sup._auto = 1; supBuscar(); } return; }
   var cont = { PEND: 0, ASSINADO: 0, RECUSADO: 0 };
-  r.rdcs.forEach(function (x) { var d = supStatus(x); cont[d ? d.status : "PEND"]++; });
+  r.rdcs.forEach(function (x) { cont[supGrupo(supStatus(x))]++; });
   document.querySelectorAll("[data-supfiltro]").forEach(function (b) { var f = b.getAttribute("data-supfiltro"); b.querySelector("span").textContent = f === "TODOS" ? r.rdcs.length : cont[f]; });
-  var lista = r.rdcs.filter(function (x) { var d = supStatus(x), st = d ? d.status : "PEND"; return S.sup.filtro === "TODOS" || st === S.sup.filtro; });
+  var lista = r.rdcs.filter(function (x) { var st = supGrupo(supStatus(x)); return S.sup.filtro === "TODOS" || st === S.sup.filtro; });
   if (!r.rdcs.length) { box.innerHTML = '<div class="card empty">Nenhum RDC dos seus encarregados nesse período.</div>'; return; }
   if (!lista.length) { box.innerHTML = '<div class="card empty">' + (S.sup.filtro === "PEND" ? "Tudo assinado por aqui. 👍" : "Nada nesse filtro.") + "</div>"; return; }
-  var podeSel = lista.filter(function (x) { var d = supStatus(x); return !d || d.status !== "ASSINADO"; });
+  var podeSel = lista.filter(function (x) { return supAssinavel(supStatus(x)); });
   Object.keys(S.sup.sel).forEach(function (k) { if (!podeSel.some(function (x) { return supChave(x) === k; })) delete S.sup.sel[k]; });
   var nSel = Object.keys(S.sup.sel).length;
   var barra = podeSel.length ? '<div class="card sp-barra"><div style="display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap">' +
@@ -1903,10 +2022,12 @@ function renderAssinar() {
     (nSel ? '<button class="btn btn-success" data-suplote="1" style="margin-top:8px">✅ Assinar selecionados (' + nSel + ")</button>" : "") + "</div>" : "";
   box.innerHTML = barra + lista.map(function (x) {
     var k = supChave(x), d = supStatus(x), aberto = S.sup.aberto === k;
-    var chk = (!d || d.status !== "ASSINADO") ? '<input type="checkbox" class="sp-chk" data-supsel="' + esc(k) + '"' + (S.sup.sel[k] ? " checked" : "") + ">" : "";
+    var chk = supAssinavel(d) ? '<input type="checkbox" class="sp-chk" data-supsel="' + esc(k) + '"' + (S.sup.sel[k] ? " checked" : "") + ">" : "";
     var stB = !d ? '<span class="badge" style="background:#fef3c7;color:#92400e">⏳ Pendente</span>'
       : d.status === "ASSINADO" ? '<span class="badge" style="background:#dcfce7;color:#166534">✅ Assinado</span>'
+      : d.status === "CORRIGIDO" ? '<span class="badge" style="background:#e0f2fe;color:#075985">🔁 Corrigido</span>'
       : '<span class="badge" style="background:#fee2e2;color:#991b1b">❌ Recusado</span>';
+    if (!d && supEhCorrecao(x)) stB += '<br><span class="badge" style="background:#e0f2fe;color:#075985">🔁 RDC corrigido</span>';
     var encSig = r.assin[k] ? '<span class="badge" style="background:#e0e7ff;color:#3730a3">✍️ enc.</span>' : '<span class="badge" style="background:#f1f5f9;color:#64748b">sem ass. enc.</span>';
     return '<div class="card sp-card' + (aberto ? " sp-aberto" : "") + (S.sup.sel[k] ? " sp-sel" : "") + '"><div style="display:flex;gap:10px;align-items:flex-start">' + chk + '<div class="sp-hd" style="flex:1" data-supabrir="' + esc(k) + '">' +
       '<div><b>' + esc(supDia(x._iso)) + "</b> · " + esc(x.TURNO || "") + '<div class="muted" style="font-size:12.5px;margin-top:2px">' + esc(x.ENCARREGADO) + "</div>" +
@@ -1931,7 +2052,9 @@ function supDetalhe(x, d) {
     (x.FOTO ? '<div class="muted" style="font-size:12px;margin-top:6px">📷 Tem foto de campo no SGO.</div>' : "") +
     '<div class="sp-tit">Assinatura do encarregado</div>' +
     (sig ? '<img src="' + sig + '" class="sp-sigimg">' : '<div class="muted" style="font-size:12.5px">(Sem assinatura digital do encarregado)</div>');
-  if (d && d.status === "ASSINADO") {
+  if (d && d.status === "CORRIGIDO") {
+    h += '<div class="sp-rec" style="background:#e0f2fe;color:#075985">🔁 Você recusou este RDC (' + esc(d.motivo) + ') e o encarregado já enviou um RDC corrigido no lugar dele. Assine o novo, que aparece em Pendentes.</div>';
+  } else if (d && d.status === "ASSINADO") {
     h += '<div class="sp-ok">✅ Você assinou em ' + esc(supDataCurta(d.em)) + (d.obs ? '<br><span class="muted">Observação: ' + esc(d.obs) + "</span>" : "") + "</div>";
   } else {
     if (d && d.status === "RECUSADO") h += '<div class="sp-rec">❌ Você recusou em ' + esc(supDataCurta(d.em)) + "<br><span>Motivo: " + esc(d.motivo) + "</span></div>";
@@ -2011,7 +2134,7 @@ document.addEventListener("click", function (ev) {
   if ((t = ev.target.closest("[data-supabrir]"))) { var k = t.getAttribute("data-supabrir"); S.sup.aberto = S.sup.aberto === k ? "" : k; renderAssinar(); if (S.sup.aberto) setTimeout(function () { t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); return; }
   if ((t = ev.target.closest("[data-supmarcar]"))) {
     var r0 = S.sup.res; S.sup.sel = {};
-    if (t.getAttribute("data-supmarcar") === "1" && r0) r0.rdcs.forEach(function (x) { var d = supStatus(x), st = d ? d.status : "PEND"; if (st !== "ASSINADO" && (S.sup.filtro === "TODOS" || st === S.sup.filtro)) S.sup.sel[supChave(x)] = 1; });
+    if (t.getAttribute("data-supmarcar") === "1" && r0) r0.rdcs.forEach(function (x) { var d = supStatus(x), st = supGrupo(d); if (supAssinavel(d) && (S.sup.filtro === "TODOS" || st === S.sup.filtro)) S.sup.sel[supChave(x)] = 1; });
     renderAssinar(); return;
   }
   if (ev.target.closest("[data-suplote]")) { supAbrirLote(); return; }
