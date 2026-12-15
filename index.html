@@ -46,8 +46,15 @@
   .pdf-kpi { border: 1px solid #94a3b8; border-radius: 6px; padding: 6px; text-align: center; }
   .pdf-sig-box { margin-top: 16px; border: 1px solid #94a3b8; border-radius: 8px; padding: 10px 14px; text-align: center; page-break-inside: avoid; }
   .cp-pag { page-break-after: always; }
-  .pdf-sigs { display: flex; gap: 12px; page-break-inside: avoid; }
-  .pdf-sigs .pdf-sig-box { flex: 1; }
+  .pdf-sigs { display: flex; gap: 22px; page-break-inside: avoid; margin-top: 18px; align-items: flex-start; }
+  .cp-ass { flex: 1; text-align: center; min-width: 0; }
+  .cp-ass-topo { height: 62px; display: flex; align-items: flex-end; justify-content: center; }
+  .cp-ass-img { max-height: 60px; max-width: 100%; display: block; }
+  .cp-ass-vazio { font-size: 10.5px; color: #94a3b8; font-style: italic; padding-bottom: 6px; }
+  .cp-ass-linha { border-top: 1px solid #0f172a; margin: 2px 4px 0; }
+  .cp-ass-rot { font-size: 9.5px; font-weight: 700; color: #0f172a; margin-top: 3px; letter-spacing: .2px; }
+  .cp-ass-nome { font-size: 10px; font-weight: 700; margin-top: 4px; color: #334155; }
+  .cp-ass-info { font-size: 9px; color: #64748b; }
   .sp-hd { display: flex; justify-content: space-between; gap: 10px; cursor: pointer; }
   .sp-aberto { border: 2px solid var(--blue); }
   .sp-bd { margin-top: 10px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
@@ -389,6 +396,7 @@
       </div>
       <div id="cpLista"></div>
       <div id="cpRodape" class="hidden" style="margin-bottom:12px">
+        <button class="btn btn-success" id="cpPlanAss" style="margin-bottom:8px">✍️ Assinar como Planejamento</button>
         <button class="btn btn-primary" id="cpGerar">📄 Gerar comprovantes</button>
         <div class="muted" style="font-size:12px;margin-top:6px">Abre a tela de impressão: escolha <b>Salvar como PDF</b>. Sai um comprovante por página.</div>
       </div>
@@ -453,7 +461,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.6.0";
+var APP_VERSAO = "1.6.1";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1641,12 +1649,16 @@ function renderComprov() {
     '<span><button class="btn btn-outline btn-sm" data-cptodos="1">Marcar todos</button> <button class="btn btn-outline btn-sm" data-cptodos="0">Desmarcar</button></span></div>' +
     r.rdcs.map(function (x, i) {
       var temSig = !!r.assinaturas[String(x.CRIADO_EM || "").trim()], sp = (r.sup || {})[String(x.CRIADO_EM || "").trim()];
-      var stSup = !sp ? " · ⏳ sup. pendente" : sp.status === "ASSINADO" ? " · ✅ sup. " + esc(primeiroNome(sp.supervisor)) : " · ❌ recusado por " + esc(primeiroNome(sp.supervisor));
+      var pl = (r.plan || {})[String(x.CRIADO_EM || "").trim()];
+      var stSup = (pl ? " · 📐 plan. assinou" : " · 📐 plan. pendente") + (!sp ? " · ⏳ sup. pendente" : sp.status === "ASSINADO" ? " · ✅ sup. " + esc(primeiroNome(sp.supervisor)) : " · ❌ recusado por " + esc(primeiroNome(sp.supervisor)));
       return '<label class="esc-row" style="align-items:flex-start"><span class="esc-nome"><input type="checkbox" data-cpsel="' + i + '"' + (S.cp.sel[i] ? " checked" : "") + "> <b>" + esc(cpBr(x._iso)) + "</b> · " + esc(x.TURNO || "") +
         ' <span class="esc-sub">· ' + esc(x.CALDEIRA || "") + " · presentes " + cpNum(x.EFETIVO_PRESENTE) + "/" + cpNum(x.EFETIVO_PREVISTO) + (temSig ? " · ✍️ enc. assinou" : " · sem ass. enc.") + stSup + "</span><br>" +
         '<span class="esc-sub">' + esc(String(x.ATIVIDADE || "").slice(0, 140)) + "</span></span></label>";
     }).join("") + "</div>";
   $("cpRodape").classList.remove("hidden");
+  var faltaPl = cpAlvoPlan().filter(function (i) { return !(r.plan || {})[String(r.rdcs[i].CRIADO_EM || "").trim()]; }).length;
+  $("cpPlanAss").textContent = faltaPl ? "✍️ Assinar como Planejamento (" + faltaPl + ")" : "📐 Planejamento já assinou " + (Object.keys(S.cp.sel).length ? "os marcados" : "todos");
+  $("cpPlanAss").disabled = !faltaPl;
   $("cpGerar").textContent = nSel ? "📄 Gerar comprovantes (" + nSel + ")" : "📄 Gerar comprovantes de todos (" + r.rdcs.length + ")";
 }
 
@@ -1660,7 +1672,7 @@ function buscarComprov() {
     S.cp.carregando = false;
     if (!r.ok) throw new Error(r.erro || "Não consegui buscar os RDCs.");
     var vistos = {}, lista = (r.rdcs || []).filter(function (x) { var k = JSON.stringify(x); if (vistos[k]) return false; vistos[k] = 1; return true; });
-    S.cp.res = { enc: e, rdcs: lista, assinaturas: r.assinaturas || {}, sup: r.sup || {}, repetidos: (r.rdcs || []).length - lista.length };
+    S.cp.res = { enc: e, rdcs: lista, assinaturas: r.assinaturas || {}, sup: r.sup || {}, plan: r.plan || {}, repetidos: (r.rdcs || []).length - lista.length };
     renderComprov();
   }).catch(function (er) { S.cp.carregando = false; renderComprov(); toast(er.message, "err"); });
 }
@@ -1674,14 +1686,13 @@ function cpAusentes(x) {
   }).join("");
 }
 
-function cpHtmlUm(x, enc, sig, sp) {
+function cpHtmlUm(x, enc, sig, sp, pl) {
   var hora = String(x.HORA_ENTREGA || String(x.CRIADO_EM || "").slice(11) || "00:00:00");
   var mat = enc.mat || "";
   var proto = "RDC-" + String(x._iso).replace(/-/g, "") + "-" + (mat || "000") + "-" + hora.replace(/:/g, "").slice(0, 4);
   var web = !!sig;
   var aus = cpAusentes(x);
-  var sigHtml = sig ? '<img src="' + sig + '" style="max-height:85px;display:block;margin:0 auto 4px auto;">'
-    : '<div style="height:55px;line-height:55px;color:#94a3b8;font-style:italic;font-size:12px;">' + "(Sem assinatura digital registrada)" + "</div>";
+  var sigHtml = sig ? '<img src="' + sig + '" class="cp-ass-img">' : '<div class="cp-ass-vazio">(Sem assinatura digital)</div>';
   var kpi = function (rot, cor, v) { return '<div class="pdf-kpi"><div style="font-size:10px;color:' + cor + ';">' + rot + '</div><div style="font-size:16px;font-weight:800;color:' + cor + ';">' + v + "</div></div>"; };
   return '<div class="pdf-doc cp-pag">' +
     '<div class="pdf-hdr"><div style="display:flex;align-items:center;gap:12px;"><img src="logo_enesa.png" style="height:40px;">' +
@@ -1699,26 +1710,85 @@ function cpHtmlUm(x, enc, sig, sp) {
     (x.FOTO ? '<div style="margin-top:8px;font-size:11px;color:#475569;">📷 Foto de campo enviada ao SGO junto com este RDC (arquivo ' + esc(x.FOTO) + ").</div>" : "") +
     (sp && (sp.obs || sp.status === "RECUSADO") ? '<table class="pdf-tbl">' + (sp.obs ? '<tr><th style="width:22%;">Observação do supervisor</th><td>' + esc(sp.obs) + "</td></tr>" : "") +
       (sp.status === "RECUSADO" ? '<tr><th style="width:22%;color:#b91c1c;">Recusado pelo supervisor</th><td><strong>' + esc(sp.motivo || "-") + "</strong></td></tr>" : "") + "</table>" : "") +
-    '<div class="pdf-fim"><div class="pdf-sigs"><div class="pdf-sig-box">' + sigHtml + '<div style="border-top:1px solid #334155;width:90%;margin:0 auto;padding-top:4px;font-size:11.5px;"><strong>' + esc(x.ENCARREGADO) + "</strong><br>Matrícula: " + esc(mat) +
-    '<br><span style="font-size:10px;color:#64748b;">Encarregado · ' + (web ? "Assinado digitalmente via RDC Web · " : "Registro do SGO · ") + esc(cpDataReg(x)) + "</span></div></div>" + cpSupBox(sp) + "</div>" +
+    '<div class="pdf-fim"><div class="pdf-sigs">' +
+      cpCaixaAss(sigHtml, "ENCARREGADO / MESTRE", esc(x.ENCARREGADO), "Matrícula: " + esc(mat), (web ? "Assinado via RDC Web · " : "Registro do SGO · ") + esc(cpDataReg(x))) +
+      cpSupBox(sp) + cpPlanBox(pl) + "</div>" +
     '<div style="text-align:right;font-size:10.5px;color:#475569;margin-top:14px;">Emitido digitalmente pelo <strong>RDC Web</strong> · RDO ENESA</div></div></div>';
 }
 
-function cpSupBox(sp) {
-  var dt = function (s) { s = String(s || ""); return s.length >= 10 ? s.slice(8, 10) + "/" + s.slice(5, 7) + "/" + s.slice(2, 4) : s; };
-  var topo, nome = "Supervisor", sub = "Supervisor";
-  if (sp && sp.status === "ASSINADO" && sp.assinatura) {
-    topo = '<img src="' + sp.assinatura + '" style="max-height:85px;display:block;margin:0 auto 4px auto;">';
-    nome = esc(sp.supervisor); sub = "Matrícula: " + esc(sp.mat_sup) + '<br><span style="font-size:10px;color:#64748b;">Supervisor · Assinado digitalmente · ' + esc(dt(sp.em)) + "</span>";
-  } else if (sp && sp.status === "RECUSADO") {
-    topo = '<div style="height:55px;line-height:55px;color:#b91c1c;font-weight:800;font-size:13px;">❌ RDC RECUSADO</div>';
-    nome = esc(sp.supervisor); sub = "Matrícula: " + esc(sp.mat_sup) + '<br><span style="font-size:10px;color:#64748b;">Supervisor · Recusado em ' + esc(dt(sp.em)) + "</span>";
-  } else {
-    topo = '<div style="height:55px;line-height:55px;color:#94a3b8;font-style:italic;font-size:12px;">(Aguardando assinatura do supervisor)</div>';
-    sub = '<span style="font-size:10px;color:#64748b;">Supervisor</span>';
-  }
-  return '<div class="pdf-sig-box">' + topo + '<div style="border-top:1px solid #334155;width:90%;margin:0 auto;padding-top:4px;font-size:11.5px;"><strong>' + nome + "</strong><br>" + sub + "</div></div>";
+function cpDtCurta(t) { t = String(t || ""); return t.length >= 10 ? t.slice(8, 10) + "/" + t.slice(5, 7) + "/" + t.slice(2, 4) : t; }
+// uma caixa de assinatura no modelo do RDC: assinatura em cima da linha, função embaixo
+function cpCaixaAss(topo, rotulo, nome, l2, l3) {
+  return '<div class="cp-ass">' + '<div class="cp-ass-topo">' + topo + "</div>" + '<div class="cp-ass-linha"></div>' +
+    '<div class="cp-ass-rot">' + rotulo + "</div>" +
+    (nome ? '<div class="cp-ass-nome">' + nome + "</div>" : "") + (l2 ? '<div class="cp-ass-info">' + l2 + "</div>" : "") + (l3 ? '<div class="cp-ass-info">' + l3 + "</div>" : "") + "</div>";
 }
+function cpSupBox(sp) {
+  var R = "SUPERVISOR / COORDENADOR";
+  if (sp && sp.status === "ASSINADO" && sp.assinatura)
+    return cpCaixaAss('<img src="' + sp.assinatura + '" class="cp-ass-img">', R, esc(sp.supervisor), "Matrícula: " + esc(sp.mat_sup), "Assinado digitalmente · " + esc(cpDtCurta(sp.em)));
+  if (sp && sp.status === "RECUSADO")
+    return cpCaixaAss('<div class="cp-ass-vazio" style="color:#b91c1c;font-weight:800;font-style:normal;">❌ RDC RECUSADO</div>', R, esc(sp.supervisor), "Matrícula: " + esc(sp.mat_sup), "Recusado em " + esc(cpDtCurta(sp.em)));
+  return cpCaixaAss("", R, "", "", "");
+}
+function cpPlanBox(pl) {
+  if (pl && pl.assinatura)
+    return cpCaixaAss('<img src="' + pl.assinatura + '" class="cp-ass-img">', "PLANEJAMENTO", esc(pl.nome), "Matrícula: " + esc(pl.mat), "Assinado digitalmente · " + esc(cpDtCurta(pl.em)));
+  return cpCaixaAss("", "PLANEJAMENTO", "", "", "");
+}
+
+// RDCs que vão ser assinados: os marcados, ou todos se nenhum marcado
+function cpAlvoPlan() {
+  var r = S.cp.res; if (!r) return [];
+  var idx = Object.keys(S.cp.sel).map(Number);
+  return idx.length ? idx : r.rdcs.map(function (_, i) { return i; });
+}
+function abrirAssinarPlan() {
+  var r = S.cp.res; if (!r) return;
+  var alvo = cpAlvoPlan().filter(function (i) { return !(r.plan || {})[String(r.rdcs[i].CRIADO_EM || "").trim()]; });
+  if (!alvo.length) { toast("O Planejamento já assinou esses RDCs.", "ok"); return; }
+  var box = document.createElement("div");
+  box.className = "overlay";
+  box.innerHTML = '<div class="sheet"><div class="sheet-hd"><h3>✍️ Assinatura do Planejamento</h3></div><div class="sheet-bd">' +
+    '<p class="muted" style="margin-top:0">' + alvo.length + " RDC(s) de <b>" + esc((r.enc && r.enc.nome) || "") + "</b>. A sua assinatura vai no campo <b>PLANEJAMENTO</b> do comprovante.</p>" +
+    '<div class="sp-canvas-box"><canvas class="pl-cv"></canvas><button class="btn btn-outline btn-sm sp-limpar pl-limpar">Limpar</button></div></div>' +
+    '<div class="sheet-ft"><button class="btn btn-outline pl-n">Cancelar</button><button class="btn btn-success pl-s">✅ Assinar</button></div></div>';
+  $("modais").appendChild(box);
+  var c = box.querySelector(".pl-cv"), traco = false;
+  function preparar() {
+    var w = c.parentNode.clientWidth || 320, h = 160, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    c.width = w * dpr; c.height = h * dpr; c.style.width = w + "px"; c.style.height = h + "px";
+    var g = c.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#fff"; g.fillRect(0, 0, w, h);
+    g.strokeStyle = "#0f172a"; g.lineWidth = 2.2; g.lineCap = "round"; g.lineJoin = "round"; traco = false;
+    var on = false, pos = function (e) { var b = c.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    c.onpointerdown = function (e) { e.preventDefault(); on = true; c.setPointerCapture(e.pointerId); var p = pos(e); g.beginPath(); g.moveTo(p[0], p[1]); };
+    c.onpointermove = function (e) { if (!on) return; e.preventDefault(); var p = pos(e); g.lineTo(p[0], p[1]); g.stroke(); traco = true; };
+    c.onpointerup = c.onpointercancel = function () { on = false; };
+  }
+  setTimeout(preparar, 30);
+  box.querySelector(".pl-limpar").onclick = preparar;
+  box.querySelector(".pl-n").onclick = function () { box.remove(); };
+  box.querySelector(".pl-s").onclick = function () {
+    if (!traco) { toast("Faça a sua assinatura no quadro.", "err"); return; }
+    var url = c.toDataURL("image/png");
+    if (url.length > 48000) {
+      var t = document.createElement("canvas"); t.width = 420; t.height = Math.round(c.height * 420 / c.width);
+      var g2 = t.getContext("2d"); g2.fillStyle = "#fff"; g2.fillRect(0, 0, t.width, t.height); g2.drawImage(c, 0, 0, t.width, t.height);
+      url = t.toDataURL("image/png"); if (url.length > 48000) url = t.toDataURL("image/jpeg", 0.6);
+    }
+    if (url.length > 48000) { toast("Assinatura muito grande. Limpe e assine de novo.", "err"); return; }
+    if (!navigator.onLine) { toast("Sem internet agora.", "err"); return; }
+    var bt = box.querySelector(".pl-s"); bt.disabled = true; bt.textContent = "Assinando…";
+    var itens = alvo.map(function (i) { var x = r.rdcs[i]; return { enc: x.ENCARREGADO, criado_em: x.CRIADO_EM, data: x._iso }; });
+    api({ ap: "plan_assinar", token: S.token, itens: itens, assinatura: url }, 90000).then(function (res) {
+      if (!res.ok) throw new Error(res.erro || "Não consegui gravar.");
+      r.plan = r.plan || {};
+      itens.forEach(function (it) { r.plan[String(it.criado_em).trim()] = { nome: res.nome, mat: res.mat, em: res.em, assinatura: url }; });
+      box.remove(); toast("✅ " + res.n + " RDC(s) assinados pelo Planejamento.", "ok"); renderComprov();
+    }).catch(function (e) { bt.disabled = false; bt.textContent = "✅ Assinar"; toast(e.message, "err", 6000); });
+  };
+}
+document.addEventListener("click", function (ev) { if (ev.target.id === "cpPlanAss") abrirAssinarPlan(); });
 
 function gerarComprov() {
   var r = S.cp.res;
@@ -1727,7 +1797,7 @@ function gerarComprov() {
   if (!idx.length) idx = r.rdcs.map(function (_, i) { return i; });
   $("printComprov").innerHTML = idx.map(function (i) {
     var x = r.rdcs[i];
-    return cpHtmlUm(x, r.enc, r.assinaturas[String(x.CRIADO_EM || "").trim()] || "", (r.sup || {})[String(x.CRIADO_EM || "").trim()] || null);
+    return cpHtmlUm(x, r.enc, r.assinaturas[String(x.CRIADO_EM || "").trim()] || "", (r.sup || {})[String(x.CRIADO_EM || "").trim()] || null, (r.plan || {})[String(x.CRIADO_EM || "").trim()] || null);
   }).join("");
   // nome do PDF = título da página na hora de imprimir ("Salvar como PDF" usa esse nome)
   var datas = idx.map(function (i) { return r.rdcs[i]._iso; }).sort();
