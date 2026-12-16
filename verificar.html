@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificar comprovante de RDC · RDO ENESA</title>
+<link rel="icon" href="favicon.png">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; background: #f1f5f9; color: #0f172a; }
+  header { background: linear-gradient(135deg, #0f2747, #1e3a8a); color: #fff; padding: 16px 18px; display: flex; align-items: center; gap: 12px; }
+  header img { height: 36px; background: #fff; border-radius: 8px; padding: 3px 6px; }
+  header h1 { font-size: 17px; margin: 0; }
+  header p { margin: 2px 0 0; font-size: 12px; opacity: .8; }
+  main { max-width: 560px; margin: 0 auto; padding: 16px; }
+  .card { background: #fff; border-radius: 14px; padding: 16px; box-shadow: 0 1px 3px rgba(0,0,0,.08); margin-bottom: 12px; }
+  label { font-size: 13px; color: #475569; }
+  input { width: 100%; font-size: 20px; letter-spacing: 2px; text-transform: uppercase; padding: 10px 12px; border: 1.5px solid #cbd5e1; border-radius: 10px; margin: 6px 0 10px; }
+  button { width: 100%; font-size: 16px; font-weight: 700; padding: 12px; border: 0; border-radius: 10px; background: #1d4ed8; color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; }
+  .ok { border-left: 6px solid #16a34a; }
+  .nao { border-left: 6px solid #dc2626; }
+  .tit { font-size: 18px; font-weight: 800; margin: 0 0 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+  th { text-align: left; color: #475569; font-weight: 600; width: 38%; padding: 5px 6px 5px 0; vertical-align: top; }
+  td { padding: 5px 0; }
+  .ass { font-size: 14px; margin: 4px 0; }
+  .muted { color: #64748b; font-size: 12.5px; }
+</style>
+</head>
+<body>
+<header>
+  <img src="logo_enesa.png" alt="">
+  <div><h1>Verificar comprovante de RDC</h1><p>RDO ENESA · Contrato 125 Arauco</p></div>
+</header>
+<main>
+  <div class="card">
+    <label for="cod">Código de verificação (impresso no rodapé do comprovante)</label>
+    <input id="cod" placeholder="141226-ABCD2345" maxlength="20" autocomplete="off">
+    <button id="btn">Verificar</button>
+  </div>
+  <div id="res"></div>
+  <p class="muted">O código confere se o comprovante corresponde a um RDC registrado no sistema. Se o RDC tiver sido alterado depois de impresso, o código deixa de ser reconhecido.</p>
+</main>
+<script>
+(function () {
+  var API = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
+  var $ = function (id) { return document.getElementById(id); };
+  function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function br(iso) { iso = String(iso || ""); return iso.length >= 10 ? iso.slice(8, 10) + "/" + iso.slice(5, 7) + "/" + iso.slice(0, 4) : iso; }
+  function num(v) { var n = parseFloat(String(v || "").replace(",", ".")); return isNaN(n) ? (v || "0") : String(Math.round(n)); }
+  function verificar() {
+    var c = $("cod").value.toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (c.length !== 14) { $("res").innerHTML = '<div class="card nao"><div class="tit">Confira o código</div>O código tem 6 números e 8 letras/números, por exemplo 141226-ABCD2345.</div>'; return; }
+    $("btn").disabled = true; $("btn").textContent = "Verificando…";
+    $("res").innerHTML = "";
+    fetch(API + "?action=verificar&c=" + encodeURIComponent(c), { redirect: "follow" }).then(function (r) { return r.json(); }).then(function (d) {
+      $("btn").disabled = false; $("btn").textContent = "Verificar";
+      if (!d || !d.ok) throw new Error("Não consegui consultar agora. Tente de novo.");
+      if (!d.valido) { $("res").innerHTML = '<div class="card nao"><div class="tit">❌ Código não reconhecido</div>' + esc(d.erro || "Nenhum RDC registrado corresponde a este código. O comprovante pode ter sido alterado, ou o RDC foi modificado depois da emissão.") + "</div>"; return; }
+      var x = d.rdc, a = d.assinaturas || {}, s = a.supervisor;
+      var sup = !s ? "⏳ Aguardando assinatura" : s.status === "ASSINADO" ? "✅ Assinado por " + esc(s.nome) + " em " + esc(br(s.em)) : s.status === "CORRIGIDO" ? "🔁 Recusado e substituído por um RDC corrigido" : "❌ Recusado por " + esc(s.nome);
+      $("res").innerHTML = '<div class="card ok"><div class="tit">✅ Comprovante válido</div><div class="muted">Código ' + esc(d.codigo) + "</div>" +
+        "<table><tr><th>Data</th><td>" + esc(br(x.data)) + "</td></tr><tr><th>Encarregado</th><td>" + esc(x.encarregado) + "</td></tr>" +
+        "<tr><th>Turno</th><td>" + esc(x.turno) + "</td></tr><tr><th>Disciplina</th><td>" + esc(x.disciplina) + "</td></tr>" +
+        "<tr><th>Caldeira / local</th><td>" + esc(x.caldeira) + (x.local ? " · " + esc(x.local) : "") + "</td></tr>" +
+        "<tr><th>Efetivo</th><td>" + num(x.presente) + " presentes de " + num(x.previsto) + " previstos · " + num(x.faltas) + " falta(s)</td></tr>" +
+        "<tr><th>Atividades</th><td>" + esc(x.atividade) + "</td></tr></table>" +
+        '<div style="margin-top:10px"><div class="ass"><b>Encarregado:</b> ' + (a.encarregado ? "✅ Assinado" : "Sem assinatura digital") + "</div>" +
+        '<div class="ass"><b>Supervisor / Coordenador:</b> ' + sup + "</div>" +
+        '<div class="ass"><b>Planejamento:</b> ' + (a.planejamento ? "✅ Assinado por " + esc(a.planejamento.nome) + " em " + esc(br(a.planejamento.em)) : "⏳ Aguardando assinatura") + "</div></div>" +
+        '<p class="muted" style="margin-bottom:0">Compare estes dados com o comprovante impresso.</p></div>';
+    }).catch(function (e) { $("btn").disabled = false; $("btn").textContent = "Verificar"; $("res").innerHTML = '<div class="card nao">' + esc(e.message || "Erro ao consultar.") + "</div>"; });
+  }
+  $("btn").onclick = verificar;
+  $("cod").addEventListener("keydown", function (e) { if (e.key === "Enter") verificar(); });
+  var p = new URLSearchParams(location.search).get("c");
+  if (p) { $("cod").value = p; verificar(); }
+})();
+</script>
+</body>
+</html>
