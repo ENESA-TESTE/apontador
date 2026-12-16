@@ -54,7 +54,7 @@
     if (c.length !== 14) { $("res").innerHTML = '<div class="card nao"><div class="tit">Confira o código</div>O código tem 6 números e 8 letras/números, por exemplo 141226-ABCD2345.</div>'; return; }
     $("btn").disabled = true; $("btn").textContent = "Verificando…";
     $("res").innerHTML = "";
-    fetch(API + "?action=verificar&c=" + encodeURIComponent(c), { redirect: "follow" }).then(function (r) { return r.json(); }).then(function (d) {
+    fetch(API + "?action=verificar&codigo=" + encodeURIComponent(c), { redirect: "follow" }).then(function (r) { return r.json(); }).then(function (d) {
       $("btn").disabled = false; $("btn").textContent = "Verificar";
       if (!d || !d.ok) throw new Error("Não consegui consultar agora. Tente de novo.");
       if (!d.valido) { $("res").innerHTML = '<div class="card nao"><div class="tit">❌ Código não reconhecido</div>' + esc(d.erro || "Nenhum RDC registrado corresponde a este código. O comprovante pode ter sido alterado, ou o RDC foi modificado depois da emissão.") + "</div>"; return; }
