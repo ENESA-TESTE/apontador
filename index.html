@@ -437,6 +437,7 @@
           <div><div class="muted" style="font-size:12px;margin-bottom:3px">De</div><input type="date" id="supDe"></div>
           <div><div class="muted" style="font-size:12px;margin-bottom:3px">Até</div><input type="date" id="supAte"></div>
         </div>
+        <div style="margin-top:10px"><div class="muted" style="font-size:12px;margin-bottom:3px">Disciplina</div><select id="supDisc"><option value="">Todas as disciplinas</option></select></div>
         <button class="btn btn-primary" id="supBuscar" style="margin-top:10px">🔎 Buscar</button>
       </div>
       <div class="seg">
@@ -488,7 +489,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.7.0";
+var APP_VERSAO = "1.7.1";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1932,7 +1933,20 @@ document.addEventListener("click", function (ev) {
 // ✍️ SUPERVISÃO (login SUPERVISOR): RDCs dos encarregados favoritos para
 // analisar e assinar (com observação) ou recusar (com motivo).
 // ============================================================================
-S.sup = { res: null, carregando: false, filtro: "PEND", aberto: "", de: "", ate: "", traco: false, sel: {} };
+S.sup = { res: null, carregando: false, filtro: "PEND", aberto: "", de: "", ate: "", traco: false, sel: {}, disc: "" };
+try { S.sup.disc = localStorage.getItem("ap_sup_disc") || ""; } catch (e) {}
+function supDiscDe(x) { return String(x.DISCIPLINA || "").trim().toUpperCase() || "(SEM DISCIPLINA)"; }
+function supNaDisc(x) { return !S.sup.disc || supDiscDe(x) === S.sup.disc; }
+function supPintarDisc() {
+  var sel = $("supDisc"), r = S.sup.res;
+  if (!sel) return;
+  var ds = {};
+  if (r) r.rdcs.forEach(function (x) { ds[supDiscDe(x)] = (ds[supDiscDe(x)] || 0) + 1; });
+  if (S.sup.disc && !ds[S.sup.disc]) ds[S.sup.disc] = 0;
+  sel.innerHTML = '<option value="">Todas as disciplinas' + (r ? " (" + r.rdcs.length + ")" : "") + "</option>" +
+    Object.keys(ds).sort().map(function (d) { return '<option value="' + esc(d) + '">' + esc(d) + " (" + ds[d] + ")</option>"; }).join("");
+  sel.value = S.sup.disc;
+}
 function ehSupervisor() { return S.perfil === "SUPERVISOR"; }
 function supChave(x) { return norm(x.ENCARREGADO) + "|" + String(x.CRIADO_EM || "").trim(); }
 function supStatus(x) { var r = S.sup.res, d = r && r.supMap[supChave(x)]; return d || null; }
@@ -2008,9 +2022,12 @@ function renderAssinar() {
   var r = S.sup.res;
   if (!r) { box.innerHTML = favs.length ? '<div class="card empty">Toque em <b>Buscar</b> para ver os RDCs.</div>' : ""; if (favs.length && !S.sup._auto) { S.sup._auto = 1; supBuscar(); } return; }
   var cont = { PEND: 0, ASSINADO: 0, RECUSADO: 0 };
-  r.rdcs.forEach(function (x) { cont[supGrupo(supStatus(x))]++; });
-  document.querySelectorAll("[data-supfiltro]").forEach(function (b) { var f = b.getAttribute("data-supfiltro"); b.querySelector("span").textContent = f === "TODOS" ? r.rdcs.length : cont[f]; });
-  var lista = r.rdcs.filter(function (x) { var st = supGrupo(supStatus(x)); return S.sup.filtro === "TODOS" || st === S.sup.filtro; });
+  supPintarDisc();
+  var base = r.rdcs.filter(supNaDisc);
+  base.forEach(function (x) { cont[supGrupo(supStatus(x))]++; });
+  document.querySelectorAll("[data-supfiltro]").forEach(function (b) { var f = b.getAttribute("data-supfiltro"); b.querySelector("span").textContent = f === "TODOS" ? base.length : cont[f]; });
+  var lista = base.filter(function (x) { var st = supGrupo(supStatus(x)); return S.sup.filtro === "TODOS" || st === S.sup.filtro; });
+  if (r.rdcs.length && !base.length) { box.innerHTML = '<div class="card empty">Nenhum RDC de ' + esc(S.sup.disc) + ' nesse período.</div>'; return; }
   if (!r.rdcs.length) { box.innerHTML = '<div class="card empty">Nenhum RDC dos seus encarregados nesse período.</div>'; return; }
   if (!lista.length) { box.innerHTML = '<div class="card empty">' + (S.sup.filtro === "PEND" ? "Tudo assinado por aqui. 👍" : "Nada nesse filtro.") + "</div>"; return; }
   var podeSel = lista.filter(function (x) { return supAssinavel(supStatus(x)); });
@@ -2134,7 +2151,7 @@ document.addEventListener("click", function (ev) {
   if ((t = ev.target.closest("[data-supabrir]"))) { var k = t.getAttribute("data-supabrir"); S.sup.aberto = S.sup.aberto === k ? "" : k; renderAssinar(); if (S.sup.aberto) setTimeout(function () { t.scrollIntoView({ block: "start", behavior: "smooth" }); }, 30); return; }
   if ((t = ev.target.closest("[data-supmarcar]"))) {
     var r0 = S.sup.res; S.sup.sel = {};
-    if (t.getAttribute("data-supmarcar") === "1" && r0) r0.rdcs.forEach(function (x) { var d = supStatus(x), st = supGrupo(d); if (supAssinavel(d) && (S.sup.filtro === "TODOS" || st === S.sup.filtro)) S.sup.sel[supChave(x)] = 1; });
+    if (t.getAttribute("data-supmarcar") === "1" && r0) r0.rdcs.forEach(function (x) { var d = supStatus(x), st = supGrupo(d); if (supNaDisc(x) && supAssinavel(d) && (S.sup.filtro === "TODOS" || st === S.sup.filtro)) S.sup.sel[supChave(x)] = 1; });
     renderAssinar(); return;
   }
   if (ev.target.closest("[data-suplote]")) { supAbrirLote(); return; }
@@ -2144,6 +2161,11 @@ document.addEventListener("click", function (ev) {
   if (ev.target.id === "supBuscar") { S.sup.de = $("supDe").value; S.sup.ate = $("supAte").value; if (S.sup.de && S.sup.ate && S.sup.de > S.sup.ate) { toast("Confira o período.", "err"); return; } S.sup.aberto = ""; supBuscar(); }
 });
 document.addEventListener("change", function (ev) {
+  if (ev.target.id === "supDisc") {
+    S.sup.disc = ev.target.value; S.sup.sel = {}; S.sup.aberto = "";
+    try { localStorage.setItem("ap_sup_disc", S.sup.disc); } catch (e) {}
+    renderAssinar(); return;
+  }
   var c = ev.target.closest("[data-supsel]");
   if (!c) return;
   var k = c.getAttribute("data-supsel");
