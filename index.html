@@ -515,7 +515,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.8.0";
+var APP_VERSAO = "1.8.1";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -3275,7 +3275,7 @@ function cpVerifHtml(cod) {
   var q = qrSvgPath(VERIF_URL + "?c=" + cod);
   return '<div class="cp-verif"><svg viewBox="-2 -2 ' + (q.n + 4) + " " + (q.n + 4) + '" class="cp-qr" shape-rendering="crispEdges"><rect x="-2" y="-2" width="' + (q.n + 4) + '" height="' + (q.n + 4) + '" fill="#fff"/><path d="' + q.d + '" fill="#000"/></svg>' +
     '<div><div style="font-size:9.5px;color:#475569;">Código de verificação</div><div style="font-size:13px;font-weight:800;letter-spacing:1px;">' + esc(cod) + "</div>" +
-    '<div style="font-size:9px;color:#64748b;">Aponte a câmera para o QR ou digite o código em<br>enesa-teste.github.io/apontador/verificar.html</div></div></div>';
+    '<div style="font-size:9px;color:#64748b;">Aponte a câmera do celular para o QR para conferir.</div></div></div>';
 }
 function cpHtmlUm(x, enc, sig, sp, pl, cod) {
   var hora = String(x.HORA_ENTREGA || String(x.CRIADO_EM || "").slice(11) || "00:00:00");
