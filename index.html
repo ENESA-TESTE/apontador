@@ -515,7 +515,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.8.1";
+var APP_VERSAO = "1.8.2";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1023,14 +1023,16 @@ document.addEventListener("click", function (ev) {
 });
 
 function renderEquipes() {
-  renderPendencias();
+  var soVer = ehSupervisor(); // supervisor: so consulta a equipe, sem alterar nada
+  $("pdCard").classList.toggle("hidden", soVer);
+  if (!soVer) renderPendencias();
   var e = S.eq, favs = favoritos(), nFav = Object.keys(favs).filter(function (m) { return S.encPorMat[m]; }).length;
   $("segRota").innerHTML = '<button data-v="rota" class="' + (e.rota === "rota" ? "on" : "") + '">⭐ Minha rota (' + nFav + ')</button><button data-v="todos" class="' + (e.rota === "todos" ? "on" : "") + '">🌐 Todos (' + S.encs.length + ")</button>";
   if (e.rota === "rota") {
     $("eqEncBtn").classList.add("hidden");
-    $("eqFavs").innerHTML = '<button class="btn btn-outline" data-favedit="1" style="margin-bottom:8px">✏️ Escolher meus encarregados</button>';
+    $("eqFavs").innerHTML = soVer ? "" : '<button class="btn btn-outline" data-favedit="1" style="margin-bottom:8px">✏️ Escolher meus encarregados</button>';
     var meus = S.encs.filter(function (x) { return favs[x.mat]; });
-    $("eqResumo").innerHTML = meus.length ? "Toque num encarregado para ver a equipe." : "Você ainda não escolheu seus encarregados. Toque em <b>Escolher meus encarregados</b> e marque os que você acompanha.";
+    $("eqResumo").innerHTML = meus.length ? "Toque num encarregado para ver a equipe." : (soVer ? "Nenhum encarregado na sua lista. Toque em <b>🌐 Todos</b> para procurar qualquer encarregado." : "Você ainda não escolheu seus encarregados. Toque em <b>Escolher meus encarregados</b> e marque os que você acompanha.");
     $("eqLista").innerHTML = meus.map(function (x) {
       var eq = equipeDe(x.mat);
       return '<div class="person" data-abrir="' + esc(x.mat) + '" style="cursor:pointer"><div class="grow"><div class="nm">⭐ ' + esc(x.nome) + '</div><div class="sub">' + eq.length + " pessoa(s) · " + badgeTurno(x.turno) + badgeCc(x.cc) + "</div></div><span>›</span></div>";
@@ -1045,8 +1047,9 @@ function renderEquipes() {
   var eq = equipeDe(enc.mat);
   var porT = {}; eq.forEach(function (p) { var k = p.turno || "SEM TURNO"; porT[k] = (porT[k] || 0) + 1; });
   $("eqResumo").innerHTML = '<div class="row"><span>' + eq.length + " pessoa(s) · " + Object.keys(porT).map(function (k) { return esc(k) + ": " + porT[k]; }).join(" · ") +
-    '</span><button class="star" style="flex:none" data-fav="' + esc(enc.mat) + '">' + (favs[enc.mat] ? "⭐" : "☆") + "</button></div>";
+    '</span>' + (soVer ? "" : '<button class="star" style="flex:none" data-fav="' + esc(enc.mat) + '">' + (favs[enc.mat] ? "⭐" : "☆") + "</button>") + "</div>";
   $("eqLista").innerHTML = eq.length ? eq.map(function (p) {
+    if (soVer) return '<div class="person"><div class="grow">' + pessoaHtml(p) + "</div></div>";
     return '<div class="person"><div class="grow">' + pessoaHtml(p) + '<div class="row" style="margin-top:8px"><button class="btn btn-outline btn-sm" data-transf="' + esc(p.mat) + '">↪ Transferir</button><button class="btn btn-danger btn-sm" data-tirar="' + esc(p.mat) + '">Tirar da equipe</button></div></div></div>';
   }).join("") : '<div class="card empty">Ninguém vinculado a este encarregado.</div>';
 }
@@ -3477,9 +3480,9 @@ function aplicarPerfilNav() {
     var a = b.getAttribute("data-aba");
     if (a === "assinar") b.classList.toggle("hidden", !sup);
     else if (a === "comprov") b.classList.toggle("hidden", !escGestor());
-    else b.classList.toggle("hidden", sup);
+    else b.classList.toggle("hidden", sup && a !== "equipes");
   });
-  if (sup && S.aba !== "assinar") { S.aba = "assinar"; document.querySelectorAll("#nav button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-aba") === "assinar"); }); }
+  if (sup && S.aba !== "assinar" && S.aba !== "equipes") { S.aba = "assinar"; document.querySelectorAll("#nav button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-aba") === "assinar"); }); }
   if (!sup && S.aba === "assinar") { S.aba = "remanejar"; document.querySelectorAll("#nav button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-aba") === "remanejar"); }); }
 }
 
@@ -3720,7 +3723,7 @@ setInterval(function () { if (ehSupervisor() && S.token && S.aba === "assinar" &
 // NAVEGAÇÃO
 // ============================================================================
 function irAba(a) {
-  if (S.perfil === "SUPERVISOR") a = "assinar";
+  if (S.perfil === "SUPERVISOR" && a !== "equipes") a = "assinar";
   else if (a === "assinar") a = "remanejar";
   S.aba = a;
   document.querySelectorAll("#nav button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-aba") === a); });
