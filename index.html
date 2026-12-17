@@ -515,7 +515,7 @@
 // ============================================================================
 // CONFIGURAÇÃO
 // ============================================================================
-var APP_VERSAO = "1.8.2";
+var APP_VERSAO = "1.8.3";
 var API_URL = "https://script.google.com/macros/s/AKfycbzwflLXjlWwX57wyc8t1dpkQ7yA0KdYux6nDsE2HfNyb7BuUI44gGyRu_fWdDd-yNxnCw/exec";
 var NOME_OBRA = "ENESA · Contrato 125 Arauco";
 var MODO_TESTE = false;
@@ -1901,7 +1901,7 @@ function ltBuscar() {
       if (total + lista.length > LT_MAX_RDCS) { lista = lista.slice(0, LT_MAX_RDCS - total); res.cortado = true; }
       total += lista.length;
       if (!lista.length) res.semRdc.push(primeiroNome(e.nome));
-      res.grupos.push({ enc: e, rdcs: lista, assinaturas: r.assinaturas || {}, sup: r.sup || {}, plan: r.plan || {}, codigos: r.codigos || {} });
+      res.grupos.push({ enc: e, rdcs: lista, assinaturas: r.assinaturas || {}, assin_por: r.assin_por || {}, sup: r.sup || {}, plan: r.plan || {}, codigos: r.codigos || {} });
     }).catch(function () { res.erros.push(primeiroNome(e.nome)); }).then(prox);
   }
   prox();
@@ -1912,7 +1912,7 @@ function ltGerar() {
   r.grupos.forEach(function (g) {
     g.rdcs.forEach(function (x) {
       var k = String(x.CRIADO_EM || "").trim();
-      html.push(cpHtmlUm(x, g.enc, g.assinaturas[k] || "", g.sup[k] || null, g.plan[k] || null, g.codigos[k] || ""));
+      html.push(cpHtmlUm(x, g.enc, g.assinaturas[k] || "", g.sup[k] || null, g.plan[k] || null, g.codigos[k] || "", (g.assin_por || {})[k] || null));
       n++;
     });
   });
@@ -1990,7 +1990,7 @@ function buscarComprov() {
     S.cp.carregando = false;
     if (!r.ok) throw new Error(r.erro || "Não consegui buscar os RDCs.");
     var vistos = {}, lista = (r.rdcs || []).filter(function (x) { var k = JSON.stringify(x); if (vistos[k]) return false; vistos[k] = 1; return true; });
-    S.cp.res = { enc: e, rdcs: lista, assinaturas: r.assinaturas || {}, sup: r.sup || {}, plan: r.plan || {}, codigos: r.codigos || {}, repetidos: (r.rdcs || []).length - lista.length };
+    S.cp.res = { enc: e, rdcs: lista, assinaturas: r.assinaturas || {}, assin_por: r.assin_por || {}, sup: r.sup || {}, plan: r.plan || {}, codigos: r.codigos || {}, repetidos: (r.rdcs || []).length - lista.length };
     renderComprov();
   }).catch(function (er) { S.cp.carregando = false; renderComprov(); toast(er.message, "err"); });
 }
@@ -3280,7 +3280,7 @@ function cpVerifHtml(cod) {
     '<div><div style="font-size:9.5px;color:#475569;">Código de verificação</div><div style="font-size:13px;font-weight:800;letter-spacing:1px;">' + esc(cod) + "</div>" +
     '<div style="font-size:9px;color:#64748b;">Aponte a câmera do celular para o QR para conferir.</div></div></div>';
 }
-function cpHtmlUm(x, enc, sig, sp, pl, cod) {
+function cpHtmlUm(x, enc, sig, sp, pl, cod, ap) {
   var hora = String(x.HORA_ENTREGA || String(x.CRIADO_EM || "").slice(11) || "00:00:00");
   var mat = enc.mat || "";
   var proto = "RDC-" + String(x._iso).replace(/-/g, "") + "-" + (mat || "000") + "-" + hora.replace(/:/g, "").slice(0, 4);
@@ -3305,7 +3305,9 @@ function cpHtmlUm(x, enc, sig, sp, pl, cod) {
     (sp && (sp.obs || sp.status === "RECUSADO" || sp.status === "CORRIGIDO") ? '<table class="pdf-tbl">' + (sp.obs && sp.status !== "CORRIGIDO" ? '<tr><th style="width:22%;">Observação do supervisor</th><td>' + esc(sp.obs) + "</td></tr>" : "") +
       (sp.status === "RECUSADO" || sp.status === "CORRIGIDO" ? '<tr><th style="width:22%;color:#b91c1c;">Recusado pelo supervisor</th><td><strong>' + esc(sp.motivo || "-") + "</strong>" + (sp.status === "CORRIGIDO" ? "<br>🔁 O encarregado enviou um RDC corrigido no lugar deste." : "") + "</td></tr>" : "") + "</table>" : "") +
     '<div class="pdf-fim"><div class="pdf-sigs">' +
-      cpCaixaAss(sigHtml, "ENCARREGADO / MESTRE", esc(x.ENCARREGADO), "Matrícula: " + esc(mat), (web ? "Assinado via RDC Web · " : "Registro do SGO · ") + esc(cpDataReg(x))) +
+      (ap && ap.nome
+        ? cpCaixaAss(sigHtml, "ENCARREGADO / MESTRE", esc(ap.nome), "Matrícula: " + esc(ap.mat || "-"), '<strong style="letter-spacing:.5px;">APONTADOR</strong><br>RDC feito pelo apontador para ' + esc(x.ENCARREGADO) + " · " + esc(cpDataReg(x)))
+        : cpCaixaAss(sigHtml, "ENCARREGADO / MESTRE", esc(x.ENCARREGADO), "Matrícula: " + esc(mat), (web ? "Assinado via RDC Web · " : "Registro do SGO · ") + esc(cpDataReg(x)))) +
       cpSupBox(sp) + cpPlanBox(pl) + "</div>" +
     '<div style="display:flex;justify-content:space-between;align-items:flex-end;gap:12px;margin-top:14px;">' + cpVerifHtml(cod) + '<div style="text-align:right;font-size:10.5px;color:#475569;margin-left:auto;">Emitido digitalmente pelo <strong>RDC Web</strong> · RDO ENESA</div></div></div></div>';
 }
@@ -3393,7 +3395,7 @@ function gerarComprov() {
   if (!idx.length) idx = r.rdcs.map(function (_, i) { return i; });
   $("printComprov").innerHTML = idx.map(function (i) {
     var x = r.rdcs[i];
-    return cpHtmlUm(x, r.enc, r.assinaturas[String(x.CRIADO_EM || "").trim()] || "", (r.sup || {})[String(x.CRIADO_EM || "").trim()] || null, (r.plan || {})[String(x.CRIADO_EM || "").trim()] || null, (r.codigos || {})[String(x.CRIADO_EM || "").trim()] || "");
+    return cpHtmlUm(x, r.enc, r.assinaturas[String(x.CRIADO_EM || "").trim()] || "", (r.sup || {})[String(x.CRIADO_EM || "").trim()] || null, (r.plan || {})[String(x.CRIADO_EM || "").trim()] || null, (r.codigos || {})[String(x.CRIADO_EM || "").trim()] || "", (r.assin_por || {})[String(x.CRIADO_EM || "").trim()] || null);
   }).join("");
   // nome do PDF = título da página na hora de imprimir ("Salvar como PDF" usa esse nome)
   var datas = idx.map(function (i) { return r.rdcs[i]._iso; }).sort();
